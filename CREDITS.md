@@ -134,6 +134,7 @@ This page lists all the individual contributions to the project by their author.
   - `Powered.KillSpawns`
   - `Spawner.LimitRange`
   - Majority of ScriptType actions
+  - ScriptType Action 14004: Force Global `OnlyTargetHouseEnemy` value in Teams
   - MC deployer fixes
   - Help with docs
   - Automatic Passenger Deletion logic
@@ -466,6 +467,8 @@ This page lists all the individual contributions to the project by their author.
   - Customize type selection for IFV
   - Fix the issue that units will goto farest location if target is closer than `MinimumRange`
   - Fix a bug introduced by Ares where building types that have `UndeploysInto` cannot display `AltCameo` or `AltCameoPCX` even when you infiltrate enemy buildings with `Factory=UnitType`
+  - Fix a bug where units can be promoted when created via trigger actions even if they have `Trainable=false`
+  - Fix the bug that ai will try to product aircraft even the airport has no free dock for it
 - **Apollo** - Translucent SHP drawing patches
 - **ststl**:
   - Customizable `ShowTimer` priority of superweapons
@@ -564,12 +567,13 @@ This page lists all the individual contributions to the project by their author.
   - Fix an issue that units' `LaserTrails` will always lags behind by one frame
   - Fix an issue that the currently hovered planning node not update up-to-date, such as using hotkeys to select technos
   - Allow the aircraft to enter area guard mission and not crash immediately without any airport
-  - Distribution click action mode
+  - Allow merging AOE damage to buildings into one
   - Enhanced Straight/Bombard trajectory
   - New Parabola/Missile/Engrave/Tracing trajectory
   - New trajectory system with general functions
   - Projectile life cycle logic and retargeting logic
   - Projectile release warheads and weapons
+  - Distribution click action mode
 - **Ollerus**:
   - Build limit group enhancement
   - Customizable rocker amplitude
@@ -594,6 +598,7 @@ This page lists all the individual contributions to the project by their author.
   - Shield respawn animation and weapon
   - Toggle off laser trail and shake effects
   - OpenTopped range bonus and damage multiplier customization for passengers
+  - AutoDeath upon ownership change
 - **NaotoYuuki** - Vertical & meteor trajectory projectile prototypes
 - **handama** - AI script action to `16005 Jump Back To Previous Script`
 - **TaranDahl (航味麻酱)**:
@@ -653,6 +658,9 @@ This page lists all the individual contributions to the project by their author.
   - Fix an issue where the vanilla script ignores jumpjets
   - CellSpread in cylinder shape
   - CellSpread damage check if victim is in air or on floor
+  - Fix an issue where non-repairer units needed sensors to attack cloaked friendly units
+  - Allow customizing whether to synchronously change the owner of the RadioLink-linked units when the owner of a building changes
+  - Toggle per-target warhead effects apply timing
 - **solar-III (凤九歌)**
   - Target scanning delay customization (documentation)
   - Skip target scanning function calling for unarmed technos (documentation)
