@@ -1,7 +1,7 @@
-﻿#include "PhobosVirtualTrajectory.h"
+#include "PhobosVirtualTrajectory.h"
 
-#include <Ext/Bullet/Body.h>
 #include <Ext/Techno/Body.h>
+#include <Ext/WeaponType/Body.h>
 
 template<typename T>
 void VirtualTrajectoryType::Serialize(T& Stm)

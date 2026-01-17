@@ -1,6 +1,4 @@
-﻿#include "MissileTrajectory.h"
-
-#include <Ext/Bullet/Body.h>
+#include "MissileTrajectory.h"
 
 std::unique_ptr<PhobosTrajectory> MissileTrajectoryType::CreateInstance(BulletClass* pBullet) const
 {

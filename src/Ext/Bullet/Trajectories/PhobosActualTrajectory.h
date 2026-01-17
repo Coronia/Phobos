@@ -1,6 +1,4 @@
-﻿#pragma once
-
-#include "PhobosTrajectory.h"
+#pragma once
 
 #include <Ext/Bullet/Body.h>
 

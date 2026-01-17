@@ -1,13 +1,12 @@
-﻿#pragma once
+#pragma once
 #include <BulletClass.h>
 
 #include <Ext/BulletType/Body.h>
 #include <Ext/TechnoType/Body.h>
-#include <Helpers/Macro.h>
-#include <Utilities/Container.h>
-#include <Utilities/TemplateDef.h>
+#include <Ext/WeaponType/Body.h>
 #include <New/Entity/LaserTrailClass.h>
-#include "Trajectories/PhobosTrajectory.h"
+
+#include <Ext/Bullet/Trajectories/PhobosTrajectory.h>
 
 struct BulletGroupData
 {

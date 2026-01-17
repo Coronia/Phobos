@@ -1,8 +1,6 @@
-﻿#pragma once
+#pragma once
 
 #include "../PhobosActualTrajectory.h"
-
-#include <Ext/WeaponType/Body.h>
 
 class MissileTrajectoryType final : public ActualTrajectoryType
 {

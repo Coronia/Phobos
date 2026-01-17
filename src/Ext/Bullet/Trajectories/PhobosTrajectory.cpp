@@ -6,10 +6,7 @@
 #include "ActualTrajectories/ParabolaTrajectory.h"
 #include "VirtualTrajectories/TracingTrajectory.h"
 
-#include <OverlayTypeClass.h>
-
 #include <Ext/Bullet/Body.h>
-#include <Ext/Techno/Body.h>
 
 TrajectoryTypePointer::TrajectoryTypePointer(TrajectoryFlag flag)
 {

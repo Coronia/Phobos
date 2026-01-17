@@ -1,8 +1,8 @@
-﻿#pragma once
-
-#include "PhobosTrajectory.h"
+#pragma once
 
 #include <LaserDrawClass.h>
+
+#include <Ext/Bullet/Body.h>
 
 /*
 	Base class: Virtual Trajectory

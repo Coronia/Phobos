@@ -1,6 +1,5 @@
-﻿#include "StraightTrajectory.h"
+#include "StraightTrajectory.h"
 
-#include <Ext/Bullet/Body.h>
 #include <Ext/WeaponType/Body.h>
 
 std::unique_ptr<PhobosTrajectory> StraightTrajectoryType::CreateInstance(BulletClass* pBullet) const

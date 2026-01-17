@@ -1,8 +1,4 @@
-﻿#include "EngraveTrajectory.h"
-
-#include <Ext/WeaponType/Body.h>
-#include <Ext/Bullet/Body.h>
-#include <Ext/Techno/Body.h>
+#include "EngraveTrajectory.h"
 
 std::unique_ptr<PhobosTrajectory> EngraveTrajectoryType::CreateInstance(BulletClass* pBullet) const
 {

@@ -1,12 +1,9 @@
 #pragma once
-#include <InfantryClass.h>
-#include <AnimClass.h>
 
-#include <Helpers/Macro.h>
+#include <Ext/Bullet/Body.h>
+#include <Ext/TechnoType/Body.h>
 #include <Utilities/Container.h>
 #include <Utilities/TemplateDef.h>
-#include <Utilities/Macro.h>
-#include <Ext/Bullet/Body.h>
 #include <New/Entity/ShieldClass.h>
 #include <New/Entity/LaserTrailClass.h>
 #include <New/Entity/AttachEffectClass.h>
@@ -301,6 +298,9 @@ public:
 	static void HandleOnDeployAmmoChange(TechnoClass* pThis, int maxAmmoOverride = -1);
 	static bool SimpleDeployerAllowedToDeploy(UnitClass* pThis, bool defaultValue, bool alwaysCheckLandTypes);
 	static void ShowPromoteAnim(TechnoClass* pThis);
+
+	static bool EjectRandomly(FootClass* pEjectee, const CoordStruct& coords, int distance, bool select);
+	static bool EjectSurvivor(FootClass* pSurvivor, CoordStruct coords, bool select);
 
 	// WeaponHelpers.cpp
 	static int PickWeaponIndex(TechnoClass* pThis, TechnoClass* pTargetTechno, AbstractClass* pTarget, int weaponIndexOne, int weaponIndexTwo, bool allowFallback = true, bool allowAAFallback = true);

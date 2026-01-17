@@ -1,6 +1,4 @@
-﻿#include "PhobosActualTrajectory.h"
-
-#include <Ext/Bullet/Body.h>
+#include "PhobosActualTrajectory.h"
 
 template<typename T>
 void ActualTrajectoryType::Serialize(T& Stm)

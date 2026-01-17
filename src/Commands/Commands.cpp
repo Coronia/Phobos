@@ -17,7 +17,6 @@
 #include <CCINIClass.h>
 #include <ShapeButtonClass.h>
 
-#include <Utilities/Macro.h>
 #include <Ext/Sidebar/SWSidebar/SWSidebarClass.h>
 #include <Misc/MessageColumn.h>
 
