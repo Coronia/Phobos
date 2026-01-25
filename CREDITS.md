@@ -283,6 +283,8 @@ This page lists all the individual contributions to the project by their author.
   - Bugfixes to map trigger action `125 Build At...`
   - Owner change during buildup bugfix
   - Subterranean harvester pathfinding fix
+  - Toggle to exclude technos from base center calculations
+  - Deploy priority filtering
 - **Morton (MortonPL)**:
   - `XDrawOffset` for animations
   - Shield passthrough & absorption
@@ -404,6 +406,9 @@ This page lists all the individual contributions to the project by their author.
   - Map Action 511, 609, 610
   - Weapons now support `AttackFriendlies` and `AttackCursorOnFriendlies`
   - Attack non-threatening structures extensions
+  - Vehicle Deployment Enhancement
+  - Fixed an issue where miners affected by `Passengers/DeployFire` were unable to unload minerals
+  - Fixed an issue where mining vehicles could not move after leaving a tank bunker
 - **NetsuNegi**:
   - Forbidding parallel AI queues by type
   - Jumpjet crash speed fix when crashing onto building
@@ -479,6 +484,7 @@ This page lists all the individual contributions to the project by their author.
   - Fix the bug that weapon cannot used to intercept on gound bullet if it's projectile has `AG=no`
   - Customize size for mind controlled unit
   - Fix the issue that weapon selection don't check if secondary's warhead has `IsLocomotor=yes`
+  - Fix the issue that warhead with `IsLocomotor=yes` can be used to vehicles who is in tank bunker
 - **Apollo** - Translucent SHP drawing patches
 - **ststl**:
   - Customizable `ShowTimer` priority of superweapons
@@ -678,7 +684,9 @@ This page lists all the individual contributions to the project by their author.
 - **solar-III (凤九歌)**
   - Target scanning delay customization (documentation)
   - Skip target scanning function calling for unarmed technos (documentation)
-- **Flactine** - add target filtering options to attacheffect system
+- **Flactine** 
+  - Add target filtering options to attacheffect system
+  - Add veterancy-based target filtering for weapons and warheads
 - **tyuah8**:
   - Drive/Jumpjet/Ship/Teleport locomotor did not power on when it is un-piggybacked bugfix
   - Destroyed unit leaves sensors bugfix
