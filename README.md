@@ -1,5 +1,3 @@
-# Phobos
-
 This is a fork of the MonoGame / XNA CnCNet client, with additional features designed for -- but not limited to -- Mental Omega.
 For the complete README of the product, please visit the [official Phobos GitHub repository](https://github.com/Phobos-developers/Phobos).
 
