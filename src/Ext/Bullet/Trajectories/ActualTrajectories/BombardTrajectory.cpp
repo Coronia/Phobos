@@ -503,3 +503,8 @@ void BombardTrajectory::RefreshBulletLineTrail()
 		pLineTrailer->Owner = pBullet;
 	}
 }
+
+bool BombardTrajectory::ShouldSkipBridgeCheck() const
+{
+	return !this->Type->SubjectToGround;
+}
