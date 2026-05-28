@@ -547,7 +547,7 @@ For this command to work in multiplayer - you need to use a version of [YRpp spa
     - `Like` - only targets with the same armor type (Completely identical `Armor`) will be selected among the targets allocated in the range. At this time, a blue ring will be displayed.
     - `Type` - only targets of the same type (like infantries, vehicles or buildings) will be selected among the targets allocated in the range. At this time, a yellow ring will be displayed.
     - `Name` - only targets of the same name (or with the same `GroupAs`) will be selected among the targets allocated in the range. At this time, a red ring will be displayed.
-- `AllowDistributionCommand.AffectsAllies` & `AllowDistributionCommand.AffectsEnemies` allow the distribution command to work on allies (including owner) or enemies target. If picking a target that's not eligible, it'll fallback to vanilla command.
+- `AllowDistributionCommand.AffectsAllies`, `AllowDistributionCommand.AffectsEnemies` & `AllowDistributionCommand.AffectsNeutral` allow the distribution command to work on allies (including owner), enemies or neutral target. If picking a target that's not eligible, it'll fallback to vanilla command.
 - It's possible to add a button for distribution mode in the bottom bar by adding `DistributionMode` in the `ButtonList` of `AdvancedCommandBar` and `MultiplayerAdvancedCommandBar`.
   - The positions of each button are hardcoded, so it'll only decide whether enable this button or not. Distribute Mode button is now always listed after all the vanilla ones.
   - The asset of these buttons should be added in `sidec0x.mix` files which correspond to different sides, with the name `button12.shp`.
@@ -563,6 +563,7 @@ AllowDistributionCommand.SpreadModeScroll=true      ; boolean
 AllowDistributionCommand.FilterMode=true            ; boolean
 AllowDistributionCommand.AffectsAllies=true         ; boolean
 AllowDistributionCommand.AffectsEnemies=true        ; boolean
+AllowDistributionCommand.AffectsNeutral=true        ; boolean
 
 [AudioVisual]
 StartDistributionModeSound=                         ; sound entry

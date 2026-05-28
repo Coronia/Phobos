@@ -84,6 +84,7 @@ bool Phobos::Config::AllowDistributionCommand_SpreadModeScroll = true;
 bool Phobos::Config::AllowDistributionCommand_FilterMode = true;
 bool Phobos::Config::AllowDistributionCommand_AffectsAllies = true;
 bool Phobos::Config::AllowDistributionCommand_AffectsEnemies = true;
+bool Phobos::Config::AllowDistributionCommand_AffectsNeutral = true;
 bool Phobos::Config::ApplyNoMoveCommand = true;
 int Phobos::Config::DistributionSpreadMode = 2;
 int Phobos::Config::DistributionFilterMode = 2;
@@ -314,6 +315,7 @@ DEFINE_HOOK(0x52D21F, InitRules_ThingsThatShouldntBeSerailized, 0x6)
 	Phobos::Config::AllowDistributionCommand_FilterMode = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.FilterMode", Phobos::Config::AllowDistributionCommand_FilterMode);
 	Phobos::Config::AllowDistributionCommand_AffectsAllies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsAllies", Phobos::Config::AllowDistributionCommand_AffectsAllies);
 	Phobos::Config::AllowDistributionCommand_AffectsEnemies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsEnemies", Phobos::Config::AllowDistributionCommand_AffectsEnemies);
+	Phobos::Config::AllowDistributionCommand_AffectsNeutral = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsNeutral", Phobos::Config::AllowDistributionCommand_AffectsNeutral);
 
 	return 0;
 }
