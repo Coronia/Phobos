@@ -235,7 +235,6 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 			const int filterMode = Phobos::Config::DistributionFilterMode;
 			const bool noMove = !Phobos::Config::ApplyNoMoveCommand;
 			const auto pTechno = abstract_cast<TechnoClass*, true>(pTarget);
-			const bool targetIsNeutral = pTechno->Owner->IsNeutral();
 
 			// Distribution mode main
 			if (DistributionModeHoldDownCommandClass::Enabled
@@ -245,12 +244,13 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 				&& !PlanningNodeClass::PlanningModeActive
 				&& pTechno
 				&& !pTechno->IsInAir()
-				&& (targetIsNeutral ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
+				&& (pTechno->Owner->IsNeutral() ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
 					(HouseClass::CurrentPlayer->IsAlliedWith(pTechno->Owner)
 						? Phobos::Config::AllowDistributionCommand_AffectsAllies
 						: Phobos::Config::AllowDistributionCommand_AffectsEnemies)))
 			{
 				VocClass::PlayGlobal(RulesExt::Global()->AddDistributionModeCommandSound, 0x2000, 1.0);
+				const bool targetIsNeutral = pTechno->Owner->IsNeutral();
 				const auto pType = pTechno->GetTechnoType();
 				const int range = (2 << spreadMode);
 				const auto center = pTechno->GetCoords();
