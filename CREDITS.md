@@ -642,6 +642,7 @@ This page lists all the individual contributions to the project by their author.
   - New trajectory system with general functions
   - Projectile life cycle logic and retargeting logic
   - Projectile release warheads and weapons
+  - Distribution click action mode
 - **Ollerus**:
   - Build limit group enhancement
   - Customizable rocker amplitude
