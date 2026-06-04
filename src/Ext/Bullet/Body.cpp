@@ -78,8 +78,6 @@ void BulletExt::ExtData::InitializeOnUnlimbo()
 	// Record some information of firer
 	if (pFirer)
 	{
-		pBulletExt->FirepowerMult = TechnoExt::GetCurrentFirepowerMultiplier(pFirer);
-
 		// Obtain the launch location
 		pBulletExt->GetTechnoFLHCoord();
 
@@ -807,13 +805,13 @@ void BulletExt::ExtData::Serialize(T& Stm)
 		.Process(this->DamageNumberOffset)
 		.Process(this->ParabombFallRate)
 		.Process(this->IsInstantDetonation)
+		.Process(this->FirepowerMult)
 
 		.Process(this->Trajectory)
 		.Process(this->DispersedTrajectory)
 		.Process(this->LifeDurationTimer)
 		.Process(this->NoTargetLifeTimer)
 		.Process(this->RetargetTimer)
-		.Process(this->FirepowerMult)
 		.Process(this->AttenuationRange)
 		.Process(this->TargetIsInAir)
 		.Process(this->TargetIsTechno)

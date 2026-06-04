@@ -158,7 +158,7 @@ bool SWTypeExt::ExtData::IsLaunchSite(BuildingClass* pBuilding) const
 	if (pBuilding->IsAlive && pBuilding->Health && !pBuilding->InLimbo && pBuilding->IsPowerOnline())
 	{
 		auto const pExt = BuildingExt::ExtMap.Find(pBuilding);
-		return pExt->HasSuperWeapon(this->OwnerObject()->ArrayIndex, true);
+		return pExt->HasSuperWeapon(this->OwnerObject()->ArrayIndex);
 	}
 
 	return false;
@@ -183,6 +183,12 @@ bool SWTypeExt::ExtData::IsAvailable(HouseClass* pHouse) const
 	if (pHouse->IsControlledByHuman() ? (!this->SW_AllowPlayer) : (!this->SW_AllowAI))
 		return false;
 
+	// allow only certain houses, disallow forbidden houses
+	const auto ownerBits = 1u << pHouse->Type->ArrayIndex;
+
+	if (!(this->SW_RequiredHouses & ownerBits) || (this->SW_ForbiddenHouses & ownerBits))
+		return false;
+
 	auto IsTechnoPresent = [pHouse](TechnoTypeClass* pType)
 		{
 			const auto pBuildingType = abstract_cast<BuildingTypeClass*, true>(pType);
@@ -195,12 +201,6 @@ bool SWTypeExt::ExtData::IsAvailable(HouseClass* pHouse) const
 
 	// check whether the optional aux building exists
 	if (pThis->AuxBuilding && !IsTechnoPresent(pThis->AuxBuilding))
-		return false;
-
-	// allow only certain houses, disallow forbidden houses
-	const auto ownerBits = 1u << pHouse->Type->ArrayIndex;
-
-	if (!(this->SW_RequiredHouses & ownerBits) || (this->SW_ForbiddenHouses & ownerBits))
 		return false;
 
 	// check that any aux building exist and no neg building

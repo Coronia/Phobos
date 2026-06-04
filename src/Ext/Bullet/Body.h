@@ -46,13 +46,13 @@ public:
 		int DamageNumberOffset;
 		int ParabombFallRate;
 		bool IsInstantDetonation;
+		double FirepowerMult;
 
 		TrajectoryPointer Trajectory;
 		bool DispersedTrajectory;
 		CDTimerClass LifeDurationTimer;
 		CDTimerClass NoTargetLifeTimer;
 		CDTimerClass RetargetTimer;
-		double FirepowerMult;
 		int AttenuationRange;
 		bool TargetIsInAir;
 		bool TargetIsTechno;
@@ -84,13 +84,13 @@ public:
 			, DamageNumberOffset { INT32_MIN }
 			, ParabombFallRate { 0 }
 			, IsInstantDetonation { false }
+			, FirepowerMult { 1.0 }
 
 			, Trajectory { nullptr }
 			, DispersedTrajectory { false }
 			, LifeDurationTimer {}
 			, NoTargetLifeTimer {}
 			, RetargetTimer {}
-			, FirepowerMult { 1.0 }
 			, AttenuationRange { 0 }
 			, TargetIsInAir { false }
 			, TargetIsTechno { false }
