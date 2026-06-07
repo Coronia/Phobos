@@ -251,7 +251,7 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 				&& !pTechno->IsInAir()
 				&& (pTechno->Owner->IsNeutral() ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
 					(HouseClass::CurrentPlayer->IsAlliedWith(pTechno->Owner)
-						? Phobos::Config::AllowDistributionCommand_AffectsAllies
+						? (Phobos::Config::AllowDistributionCommand_AffectsAllies && action != Action::Attack)
 						: Phobos::Config::AllowDistributionCommand_AffectsEnemies)))
 			{
 				VocClass::PlayGlobal(RulesExt::Global()->AddDistributionModeCommandSound, 0x2000, 1.0);
