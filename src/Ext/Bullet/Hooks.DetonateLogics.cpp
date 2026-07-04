@@ -10,20 +10,26 @@ DEFINE_HOOK(0x4690D4, BulletClass_Logics_NewChecks, 0x6)
 {
 	enum { SkipShaking = 0x469130, GoToExtras = 0x469AA4 };
 
-	GET(BulletClass*, pThis, ESI);
+	GET(BulletClass*, pBullet, ESI);
 	GET(WarheadTypeClass*, pWarhead, EAX);
 	GET_BASE(CoordStruct const* const, pCoords, 0x8);
 
-	if (BulletExt::ExtMap.Find(pThis)->Status & TrajectoryStatus::Vanish)
+	if (BulletExt::ExtMap.Find(pBullet)->Status & TrajectoryStatus::Vanish)
 		return GoToExtras;
 
 	auto const pExt = WarheadTypeExt::ExtMap.Find(pWarhead);
 
-	if (auto const pTarget = abstract_cast<TechnoClass*>(pThis->Target))
+	if (auto const pTarget = abstract_cast<TechnoClass*>(pBullet->Target))
 	{
 		// Check if the WH should affect the techno target or skip it
-		if (!pExt->IsHealthInThreshold(pTarget) || !pExt->IsVeterancyInThreshold(pTarget) || (!pExt->AffectsNeutral && pTarget->Owner->IsNeutral()))
-			return GoToExtras;
+		if (BulletTypeExt::ExtMap.Find(pBullet->Type)->Shrapnel_ObeyWarheadTriggerConditions.Get(RulesExt::Global()->Shrapnel_ObeyWarheadTriggerConditions))
+		{
+			if (!pExt->IsHealthInThreshold(pTarget)
+				|| !pExt->IsVeterancyInThreshold(pTarget)
+				|| (!pExt->AffectsNeutral && pTarget->Owner->IsNeutral())
+				|| !pExt->IsInvokerAllowed(pTarget, pBullet->Owner))
+				return GoToExtras;
+		}
 	}
 
 	// Check for ScreenShake
@@ -397,7 +403,9 @@ DEFINE_HOOK(0x469AA4, BulletClass_Logics_Extras, 0x5)
 				auto const pWH = extraWarheads[index];
 				auto const pWHExt = WarheadTypeExt::ExtMap.Find(pWH);
 
-				if (pTarget && (!pWHExt->IsHealthInThreshold(pTarget) || !pWHExt->IsVeterancyInThreshold(pTarget)))
+				if (pTarget && (!pWHExt->IsHealthInThreshold(pTarget)
+					|| !pWHExt->IsVeterancyInThreshold(pTarget)
+					|| !pWHExt->IsInvokerAllowed(pTarget, pTechno)))
 					return;
 
 				int damage = defaultDamage;
