@@ -79,17 +79,6 @@ bool Phobos::Config::HideLaserTrailEffects = true;
 bool Phobos::Config::HideShakeEffects = true;
 bool Phobos::Config::ShowFlashOnSelecting = false;
 bool Phobos::Config::UnitPowerDrain = false;
-bool Phobos::Config::AllowSwitchNoMoveCommand = false;
-bool Phobos::Config::AllowDistributionCommand = false;
-bool Phobos::Config::AllowDistributionCommand_SpreadMode = true;
-bool Phobos::Config::AllowDistributionCommand_SpreadModeScroll = true;
-bool Phobos::Config::AllowDistributionCommand_FilterMode = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsAllies = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsEnemies = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsNeutral = true;
-bool Phobos::Config::ApplyNoMoveCommand = true;
-int Phobos::Config::DistributionSpreadMode = 2;
-int Phobos::Config::DistributionFilterMode = 2;
 int Phobos::Config::SuperWeaponSidebar_RequiredSignificance = 0;
 bool Phobos::Config::AllowSwitchNoMoveCommand = false;
 bool Phobos::Config::AllowDistributionCommand = false;
@@ -100,7 +89,8 @@ bool Phobos::Config::AllowDistributionCommand_AffectsAllies = true;
 bool Phobos::Config::AllowDistributionCommand_AffectsEnemies = true;
 bool Phobos::Config::AllowDistributionCommand_AffectsNeutral = true;
 bool Phobos::Config::ApplyNoMoveCommand = true;
-int Phobos::Config::DistributionSpreadMode = 2;
+unsigned int Phobos::Config::DistributionSpreadRange = 2048;
+unsigned int Phobos::Config::DistributionSpreadScrollStep = 16;
 int Phobos::Config::DistributionFilterMode = 2;
 
 bool Phobos::Misc::CustomGS = false;
@@ -139,8 +129,10 @@ DEFINE_HOOK(0x5FACDF, OptionsClass_LoadSettings_LoadPhobosSettings, 0x5)
 	Phobos::Config::SuperWeaponSidebar_RequiredSignificance = CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "SuperWeaponSidebar.RequiredSignificance", 0);
 
 	Phobos::Config::ApplyNoMoveCommand = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "DefaultApplyNoMoveCommand", true);
-	Phobos::Config::DistributionSpreadMode = CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DefaultDistributionSpreadMode", 2);
-	Phobos::Config::DistributionSpreadMode = std::clamp(Phobos::Config::DistributionSpreadMode, 0, 3);
+	Phobos::Config::DistributionSpreadRange = static_cast<unsigned int>(CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DefaultDistributionSpreadRange", 2048));
+	Phobos::Config::DistributionSpreadRange = std::clamp(Phobos::Config::DistributionSpreadRange, 0u, 5120u);
+	Phobos::Config::DistributionSpreadScrollStep = static_cast<unsigned int>(CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DistributionSpreadScrollStep", 16));
+	Phobos::Config::DistributionSpreadScrollStep = std::clamp(Phobos::Config::DistributionSpreadScrollStep, 16u, 512u);
 	Phobos::Config::DistributionFilterMode = CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DefaultDistributionFilterMode", 2);
 	Phobos::Config::DistributionFilterMode = std::clamp(Phobos::Config::DistributionFilterMode, 0, 3);
 

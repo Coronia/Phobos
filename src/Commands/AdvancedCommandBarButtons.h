@@ -9,6 +9,7 @@
 #include <Phobos.h>
 #include <Utilities/Debug.h>
 
+class ShapeButtonClass;
 
 class AdvancedCommandBarButton
 {

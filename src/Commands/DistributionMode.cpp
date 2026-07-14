@@ -6,12 +6,26 @@
 #include <Helpers/Macro.h>
 
 #include <HouseClass.h>
+#include <TacticalClass.h>
 #include <ShapeButtonClass.h>
 
 bool DistributionModeHoldDownCommandClass::Enabled = false;
 bool DistributionModeHoldDownCommandClass::OnMessageShowed = false;
 bool DistributionModeHoldDownCommandClass::OffMessageShowed = false;
 int DistributionModeHoldDownCommandClass::ShowTime = 0;
+
+bool DistributionModeHoldDownCommandClass::IsDragDistributing = false;
+CoordStruct DistributionModeHoldDownCommandClass::DragStartCenter = {};
+DistributionTargetInfo DistributionModeHoldDownCommandClass::DragInfo = {};
+
+namespace
+{
+	constexpr unsigned int DistributionSpreadRangeMax = 5120;     // 20 cells (x LeptonsPerCell)
+	constexpr unsigned int DistributionSpreadScrollStepMin = 16;
+	constexpr unsigned int DistributionSpreadScrollStepMax = 512;
+	constexpr unsigned int DistributionSpreadHotkeySteps[] = { 0, 1024, 2048, 4096 };
+	constexpr size_t DistributionSpreadHotkeyStepsCount = std::size(DistributionSpreadHotkeySteps);
+}
 
 const char* SwitchNoMoveCommandClass::GetName() const
 {
@@ -60,7 +74,21 @@ const wchar_t* DistributionModeSpreadCommandClass::GetUIDescription() const
 
 void DistributionModeSpreadCommandClass::Execute(WWKey eInput) const
 {
-	Phobos::Config::DistributionSpreadMode = ((Phobos::Config::DistributionSpreadMode + 1) & 3);
+	auto& range = Phobos::Config::DistributionSpreadRange;
+
+	// Cycle to the next hotkey step strictly greater than the current range.
+	for (size_t i = 0; i < DistributionSpreadHotkeyStepsCount; ++i)
+	{
+		if (DistributionSpreadHotkeySteps[i] > range)
+		{
+			range = DistributionSpreadHotkeySteps[i];
+			DistributionModeHoldDownCommandClass::ShowTime = SystemTimer::GetTime();
+			return;
+		}
+	}
+
+	// Wrap around to the first step (0 = no distribution).
+	range = DistributionSpreadHotkeySteps[0];
 	DistributionModeHoldDownCommandClass::ShowTime = SystemTimer::GetTime();
 }
 
@@ -174,18 +202,24 @@ void DistributionModeHoldDownCommandClass::DistributionModeOff()
 	if (!DistributionModeHoldDownCommandClass::OffMessageShowed)
 	{
 		DistributionModeHoldDownCommandClass::OffMessageShowed = true;
-		MessageListClass::Instance.PrintMessage(GeneralUtils::LoadStringUnlessMissing("MSG:DistributionModeOff", L"Distribution mode unabled."), RulesClass::Instance->MessageDelay, HouseClass::CurrentPlayer->ColorSchemeIndex, true);
+		MessageListClass::Instance.PrintMessage(GeneralUtils::LoadStringUnlessMissing("MSG:DistributionModeOff", L"Distribution mode disabled."), RulesClass::Instance->MessageDelay, HouseClass::CurrentPlayer->ColorSchemeIndex, true);
 	}
 }
 
 void DistributionModeHoldDownCommandClass::DistributionSpreadModeExpand()
 {
-	Phobos::Config::DistributionSpreadMode = std::min(3, Phobos::Config::DistributionSpreadMode + 1);
+	auto& range = Phobos::Config::DistributionSpreadRange;
+	const auto step = std::max(DistributionSpreadScrollStepMin, std::min(Phobos::Config::DistributionSpreadScrollStep, DistributionSpreadScrollStepMax));
+	range = (range >= DistributionSpreadRangeMax - step) ? DistributionSpreadRangeMax : range + step;
+	DistributionModeHoldDownCommandClass::ShowTime = SystemTimer::GetTime();
 }
 
 void DistributionModeHoldDownCommandClass::DistributionSpreadModeReduce()
 {
-	Phobos::Config::DistributionSpreadMode = std::max(0, Phobos::Config::DistributionSpreadMode - 1);
+	auto& range = Phobos::Config::DistributionSpreadRange;
+	const auto step = std::max(DistributionSpreadScrollStepMin, std::min(Phobos::Config::DistributionSpreadScrollStep, DistributionSpreadScrollStepMax));
+	range = (range <= step) ? 0 : range - step;
+	DistributionModeHoldDownCommandClass::ShowTime = SystemTimer::GetTime();
 }
 
 void __fastcall DistributionModeHoldDownCommandClass::ClickedWaypoint(ObjectClass* pSelect, int idxPath, signed char idxWP)
@@ -214,6 +248,218 @@ void __fastcall DistributionModeHoldDownCommandClass::AreaGuardAction(TechnoClas
 	Unsorted::MoveFeedback = false;
 }
 
+void DistributionModeHoldDownCommandClass::ProcessWaypointCommand(int idxPath, unsigned char idxWP)
+{
+	for (const auto& pSelect : ObjectClass::CurrentObjects)
+		ClickedWaypoint(pSelect, idxPath, idxWP);
+}
+
+bool grinderCheck(Action action, TechnoClass* pTechno)
+{
+		if (!pTechno)
+			return true;
+
+		// Yeah, they use Action::Repair for grinder.
+		// Sounds like some black humor.
+		if (action != Action::Repair)
+			return true;
+
+		auto pItemType = pTechno->GetTechnoType();
+		
+		if (auto pBuildingItemType = abstract_cast<BuildingTypeClass*>(pItemType))
+		{
+			if (pBuildingItemType->Grinding)
+				return false;
+		}
+		return true;
+}
+
+bool DistributionModeHoldDownCommandClass::IsDistributionModeEligible(unsigned int range, int count, Action action, TechnoClass* pTechno)
+{
+	return Enabled
+		&& range > 0
+		&& count > 1
+		&& action != Action::NoMove
+		&& !PlanningNodeClass::PlanningModeActive
+		&& pTechno
+		&& !pTechno->IsInAir()
+		&& grinderCheck(action, pTechno)
+		&& (pTechno->Owner->IsNeutral() ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
+			(HouseClass::CurrentPlayer->IsAlliedWith(pTechno->Owner)
+				? (Phobos::Config::AllowDistributionCommand_AffectsAllies && action != Action::Attack)
+				: Phobos::Config::AllowDistributionCommand_AffectsEnemies));
+}
+
+std::vector<std::pair<TechnoClass*, int>> DistributionModeHoldDownCommandClass::CollectAndSortTargets(CoordStruct center, double range)
+{
+	const auto pItems = Helpers::Alex::getCellSpreadItems(center, range);
+
+	std::vector<std::pair<TechnoClass*, int>> record;
+	record.reserve(pItems.size());
+
+	for (const auto& pItem : pItems)
+	{
+		if (pItem->IsDisguisedAs(HouseClass::CurrentPlayer))
+			continue;
+
+		if (pItem->CloakState == CloakState::Cloaked && !pItem->GetCell()->Sensors_InclHouse(HouseClass::CurrentPlayer->ArrayIndex))
+			continue;
+
+		auto coords = pItem->GetCoords();
+
+		if (!MapClass::Instance.IsWithinUsableArea(coords))
+			continue;
+
+		coords.Z = MapClass::Instance.GetCellFloorHeight(coords);
+
+		if (MapClass::Instance.GetCellAt(coords)->ContainsBridge())
+			coords.Z += CellClass::BridgeHeight;
+
+		if (!MapClass::Instance.IsLocationShrouded(coords))
+			record.emplace_back(pItem, 0);
+	}
+
+	std::sort(record.begin(), record.end(), [&center](const auto& pairA, const auto& pairB)
+		{
+			const auto coordsA = pairA.first->GetCoords();
+			const double distanceA = Point2D{coordsA.X, coordsA.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
+
+			const auto coordsB = pairB.first->GetCoords();
+			const double distanceB = Point2D{coordsB.X, coordsB.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
+
+			return distanceA < distanceB;
+		});
+
+	return record;
+}
+
+DistributionTargetInfo DistributionModeHoldDownCommandClass::CollectTargetInfo(TechnoClass* pTechno, Action action)
+{
+	DistributionTargetInfo info;
+	info.Center = pTechno->GetCoords();
+	info.TargetIsNeutral = pTechno->Owner->IsNeutral();
+	info.pType = pTechno->GetTechnoType();
+	info.WhatAmI = pTechno->WhatAmI();
+	info.Action = action;
+	return info;
+}
+
+void DistributionModeHoldDownCommandClass::ProcessDistributionMode(const DistributionTargetInfo& info, ObjectClass* pTarget, int filterMode, bool noMove)
+{
+	VocClass::PlayGlobal(RulesExt::Global()->AddDistributionModeCommandSound, 0x2000, 1.0);
+	const auto spreadRange = Phobos::Config::DistributionSpreadRange;
+	auto record = CollectAndSortTargets(info.Center, (double)spreadRange / Unsorted::LeptonsPerCell);
+
+	const size_t recordSize = record.size();
+	const size_t maxSize = recordSize;
+	int current = 1;
+
+	for (const auto& pSelect : ObjectClass::CurrentObjects)
+	{
+		size_t canTargetIndex = maxSize;
+		size_t newTargetIndex = maxSize;
+
+		for (size_t i = 0; i < recordSize; ++i)
+		{
+			const auto& [pItem, num] = record[i];
+
+			if (pSelect->MouseOverObject(pItem) != info.Action)
+				continue;
+
+			if (!info.TargetIsNeutral && pItem->Owner->IsNeutral())
+				continue;
+
+			if (!grinderCheck(info.Action, pItem))
+				continue;
+
+			if (filterMode)
+			{
+				const auto pItemType = pItem->GetTechnoType();
+
+				if (!pItemType)
+					continue;
+
+				if (TechnoTypeExt::ExtMap.Find(info.pType)->FakeOf != pItemType
+					&& TechnoTypeExt::ExtMap.Find(pItemType)->FakeOf != info.pType)
+				{
+					if (filterMode == 1)
+					{
+						if (pItemType->Armor != info.pType->Armor)
+							continue;
+					}
+					else if (filterMode == 2)
+					{
+						if (pItem->WhatAmI() != info.WhatAmI)
+							continue;
+					}
+					else // filterMode == 3
+					{
+						if (TechnoTypeExt::GetSelectionGroupID(pItemType) != TechnoTypeExt::GetSelectionGroupID(info.pType))
+							continue;
+					}
+				}
+			}
+
+			canTargetIndex = i;
+
+			if (num < current)
+			{
+				newTargetIndex = i;
+				break;
+			}
+		}
+
+		if (newTargetIndex == maxSize && canTargetIndex != maxSize)
+		{
+			++current;
+			newTargetIndex = canTargetIndex;
+		}
+
+		if (newTargetIndex != maxSize)
+		{
+			auto& [pNewTarget, recordCount] = record[newTargetIndex];
+
+			ClickedTargetAction(pSelect, info.Action, pNewTarget);
+
+			++recordCount;
+			continue;
+		}
+
+		const auto currentAction = pTarget ? pSelect->MouseOverObject(pTarget) : Action::NoMove;
+
+		if (noMove && currentAction == Action::NoMove && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
+			AreaGuardAction(static_cast<TechnoClass*>(pSelect));
+		else if (pTarget)
+			ClickedTargetAction(pSelect, currentAction, pTarget);
+	}
+}
+
+void DistributionModeHoldDownCommandClass::ProcessNormalTargetClick(ObjectClass* pTarget, Action action, bool noMove)
+{
+	for (const auto& pSelect : ObjectClass::CurrentObjects)
+	{
+		const auto currentAction = pSelect->MouseOverObject(pTarget);
+
+		if (noMove && action != Action::NoMove && currentAction == Action::NoMove && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
+			AreaGuardAction(static_cast<TechnoClass*>(pSelect));
+		else
+			ClickedTargetAction(pSelect, currentAction, pTarget);
+	}
+}
+
+void DistributionModeHoldDownCommandClass::ProcessCellClick(CellStruct* pCell, Action action)
+{
+	auto invalidCell = CellStruct { -1, -1 };
+	auto pSecondCell = action == Action::Move || action == Action::PatrolWaypoint || action == Action::NoMove ? pCell : &invalidCell;
+
+	for (const auto& pSelect : ObjectClass::CurrentObjects)
+	{
+		const auto currentAction = pSelect->MouseOverCell(pCell, false, false);
+
+		ClickedCellAction(pSelect, currentAction, pCell, pSecondCell);
+	}
+}
+
 DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 {
 	enum { SkipGameCode = 0x4AE99B };
@@ -222,188 +468,30 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 
 	if (count > 0)
 	{
-		{
-			GET_STACK(int, idxPath, STACK_OFFSET(0x18, -0x8));
-			GET_STACK(unsigned char, idxWP, STACK_OFFSET(0x18, -0xC));
-
-			for (const auto& pSelect : ObjectClass::CurrentObjects)
-			{
-				DistributionModeHoldDownCommandClass::ClickedWaypoint(pSelect, idxPath, idxWP);
-			}
-		}
+		GET_STACK(int, idxPath, STACK_OFFSET(0x18, -0x8));
+		GET_STACK(unsigned char, idxWP, STACK_OFFSET(0x18, -0xC));
+		DistributionModeHoldDownCommandClass::ProcessWaypointCommand(idxPath, idxWP);
 
 		GET_STACK(ObjectClass* const, pTarget, STACK_OFFSET(0x18, 0x4));
 		GET_STACK(Action const, action, STACK_OFFSET(0x18, 0xC));
 
 		if (pTarget)
 		{
-			const int spreadMode = Phobos::Config::DistributionSpreadMode;
-			const int filterMode = Phobos::Config::DistributionFilterMode;
 			const bool noMove = !Phobos::Config::ApplyNoMoveCommand;
 			const auto pTechno = abstract_cast<TechnoClass*, true>(pTarget);
 
-			// Distribution mode main
-			if (DistributionModeHoldDownCommandClass::Enabled
-				&& spreadMode
-				&& count > 1
-				&& action != Action::NoMove
-				&& !PlanningNodeClass::PlanningModeActive
-				&& pTechno
-				&& !pTechno->IsInAir()
-				&& (pTechno->Owner->IsNeutral() ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
-					(HouseClass::CurrentPlayer->IsAlliedWith(pTechno->Owner)
-						? (Phobos::Config::AllowDistributionCommand_AffectsAllies && action != Action::Attack)
-						: Phobos::Config::AllowDistributionCommand_AffectsEnemies)))
+			if (DistributionModeHoldDownCommandClass::IsDistributionModeEligible(Phobos::Config::DistributionSpreadRange, count, action, pTechno))
 			{
-				VocClass::PlayGlobal(RulesExt::Global()->AddDistributionModeCommandSound, 0x2000, 1.0);
-				const bool targetIsNeutral = pTechno->Owner->IsNeutral();
-				const auto pType = pTechno->GetTechnoType();
-				const int range = (2 << spreadMode);
-				const auto center = pTechno->GetCoords();
-				const auto pItems = Helpers::Alex::getCellSpreadItems(center, range);
-
-				std::vector<std::pair<TechnoClass*, int>> record;
-				const size_t maxSize = pItems.size();
-				record.reserve(maxSize);
-
-				int current = 1;
-
-				for (const auto& pItem : pItems)
-				{
-					if (pItem->IsDisguisedAs(HouseClass::CurrentPlayer))
-						continue;
-
-					if (pItem->CloakState == CloakState::Cloaked && !pItem->GetCell()->Sensors_InclHouse(HouseClass::CurrentPlayer->ArrayIndex))
-						continue;
-
-					auto coords = pItem->GetCoords();
-
-					if (!MapClass::Instance.IsWithinUsableArea(coords))
-						continue;
-
-					coords.Z = MapClass::Instance.GetCellFloorHeight(coords);
-
-					if (MapClass::Instance.GetCellAt(coords)->ContainsBridge())
-						coords.Z += CellClass::BridgeHeight;
-
-					if (!MapClass::Instance.IsLocationShrouded(coords))
-						record.emplace_back(pItem, 0);
-				}
-
-				const size_t recordSize = record.size();
-				std::sort(&record[0], &record[recordSize],[&center](const auto& pairA, const auto& pairB)
-					{
-						const auto coordsA = pairA.first->GetCoords();
-						const double distanceA = Point2D{coordsA.X, coordsA.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
-
-						const auto coordsB = pairB.first->GetCoords();
-						const double distanceB = Point2D{coordsB.X, coordsB.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
-
-						return distanceA < distanceB;
-					});
-
-				for (const auto& pSelect : ObjectClass::CurrentObjects)
-				{
-					size_t canTargetIndex = maxSize;
-					size_t newTargetIndex = maxSize;
-
-					for (size_t i = 0; i < recordSize; ++i)
-					{
-						const auto& [pItem, num] = record[i];
-
-						if (pSelect->MouseOverObject(pItem) != action)
-							continue;
-
-						if (!targetIsNeutral && pItem->Owner->IsNeutral())
-							continue;
-
-						if (filterMode)
-						{
-							const auto pItemType = pItem->GetTechnoType();
-
-							if (!pItemType)
-								continue;
-
-							if (TechnoTypeExt::ExtMap.Find(pType)->FakeOf != pItemType
-								&& TechnoTypeExt::ExtMap.Find(pItemType)->FakeOf != pType)
-							{
-								if (filterMode == 1)
-								{
-									if (pItemType->Armor != pType->Armor)
-										continue;
-								}
-								else if (filterMode == 2)
-								{
-									if (pItem->WhatAmI() != pTechno->WhatAmI())
-										continue;
-								}
-								else // filterMode == 3
-								{
-									if (TechnoTypeExt::GetSelectionGroupID(pItemType) != TechnoTypeExt::GetSelectionGroupID(pType))
-										continue;
-								}
-							}
-						}
-
-						canTargetIndex = i;
-
-						if (num < current)
-						{
-							newTargetIndex = i;
-							break;
-						}
-					}
-
-					if (newTargetIndex == maxSize && canTargetIndex != maxSize)
-					{
-						++current;
-						newTargetIndex = canTargetIndex;
-					}
-
-					if (newTargetIndex != maxSize)
-					{
-						auto& [pNewTarget, recordCount] = record[newTargetIndex];
-
-						DistributionModeHoldDownCommandClass::ClickedTargetAction(pSelect, action, pNewTarget);
-
-						++recordCount;
-						continue;
-					}
-
-					const auto currentAction = pSelect->MouseOverObject(pTechno);
-
-					if (noMove && currentAction == Action::NoMove && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
-						DistributionModeHoldDownCommandClass::AreaGuardAction(static_cast<TechnoClass*>(pSelect));
-					else
-						DistributionModeHoldDownCommandClass::ClickedTargetAction(pSelect, currentAction, pTechno);
-				}
+				auto info = DistributionModeHoldDownCommandClass::CollectTargetInfo(pTechno, action);
+				DistributionModeHoldDownCommandClass::ProcessDistributionMode(info, pTarget, Phobos::Config::DistributionFilterMode, noMove);
 			}
 			else
-			{
-				for (const auto& pSelect : ObjectClass::CurrentObjects)
-				{
-					const auto currentAction = pSelect->MouseOverObject(pTarget);
-
-					if (noMove && action != Action::NoMove && currentAction == Action::NoMove && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
-						DistributionModeHoldDownCommandClass::AreaGuardAction(static_cast<TechnoClass*>(pSelect));
-					else
-						DistributionModeHoldDownCommandClass::ClickedTargetAction(pSelect, currentAction, pTarget);
-				}
-			}
+				DistributionModeHoldDownCommandClass::ProcessNormalTargetClick(pTarget, action, noMove);
 		}
 		else // Vanilla
 		{
 			LEA_STACK(CellStruct* const, pCell, STACK_OFFSET(0x18, 0x8));
-
-			auto invalidCell = CellStruct { -1, -1 };
-			auto pSecondCell = action == Action::Move || action == Action::PatrolWaypoint || action == Action::NoMove ? pCell : &invalidCell;
-
-			for (const auto& pSelect : ObjectClass::CurrentObjects)
-			{
-				const auto currentAction = pSelect->MouseOverCell(pCell, false, false);
-
-				DistributionModeHoldDownCommandClass::ClickedCellAction(pSelect, currentAction, pCell, pSecondCell);
-			}
+			DistributionModeHoldDownCommandClass::ProcessCellClick(pCell, action);
 		}
 	}
 
@@ -417,16 +505,18 @@ DEFINE_HOOK(0x6DBE74, TacticalClass_DrawAllRadialIndicators_DrawDistributionRang
 	if (!DistributionModeHoldDownCommandClass::Enabled && SystemTimer::GetTime() - DistributionModeHoldDownCommandClass::ShowTime > 30)
 		return 0;
 
-	const auto spreadMode = Phobos::Config::DistributionSpreadMode;
+	const float spreadRange = Phobos::Config::DistributionSpreadRange * Unsorted::CellWidthInPixels / Unsorted::LeptonsPerCell / Math::Sqrt2;
 	const auto filterMode = Phobos::Config::DistributionFilterMode;
 
-	if (spreadMode || filterMode)
+	if (spreadRange || filterMode)
 	{
-		const auto pCell = MapClass::Instance.GetCellAt(DisplayClass::Instance.CurrentFoundation_CenterCell);
+		const auto center = DistributionModeHoldDownCommandClass::IsDragDistributing
+			? DistributionModeHoldDownCommandClass::DragStartCenter
+			: MapClass::Instance.GetCellAt(DisplayClass::Instance.CurrentFoundation_CenterCell)->GetCoords();
 		const auto color = (filterMode > 1)
 			? ((filterMode == 3) ? ColorStruct { 255, 0, 0 } : ColorStruct { 200, 200, 0 })
 			: ((filterMode == 1) ? ColorStruct { 0, 100, 255 } : ColorStruct { 0, 255, 50 });
-		Game::DrawRadialIndicator(false, true, pCell->GetCoords(), color, static_cast<float>(spreadMode ? (2 << spreadMode) : 0.5), false, true);
+		Game::DrawRadialIndicator(false, true, center, color, spreadRange, true, true);
 	}
 
 	return 0;
@@ -455,9 +545,88 @@ void DistributionModeHoldDownButtonClass::Execute(bool isOn) const
 		DistributionModeHoldDownCommandClass::DistributionModeOff();
 }
 
+DEFINE_HOOK(0x4AC4B9, DisplayClass_LeftPressAndDragging_DistributionDragStart, 0x6)
+{
+	enum { SkipGameCode = 0x4AC4DF };
+
+	if (!DistributionModeHoldDownCommandClass::Enabled)
+		return 0;
+
+	const int count = ObjectClass::CurrentObjects.Count;
+
+	if (count <= 1 || Phobos::Config::DistributionSpreadRange == 0)
+		return 0;
+
+	Point2D screenPos = DisplayClass::Instance.LeftDownPosition;
+	CellStruct cell;
+	CoordStruct coords;
+	ObjectClass* pTarget = nullptr;
+	BYTE a5 = 0, a6 = 0;
+
+	if (!DisplayClass::Instance.ProcessClickCoords(&screenPos, &cell, &coords, &pTarget, &a5, &a6))
+		return 0;
+
+	const auto pTechno = abstract_cast<TechnoClass*>(pTarget);
+
+	if (!pTechno)
+		return 0;
+
+	const auto action = DisplayClass::Instance.DecideAction(cell, pTarget, 0);
+
+	if (!DistributionModeHoldDownCommandClass::IsDistributionModeEligible(
+		Phobos::Config::DistributionSpreadRange, count, action, pTechno))
+		return 0;
+
+	DistributionModeHoldDownCommandClass::DragInfo =
+		DistributionModeHoldDownCommandClass::CollectTargetInfo(pTechno, action);
+	DistributionModeHoldDownCommandClass::DragStartCenter = coords;
+	DistributionModeHoldDownCommandClass::IsDragDistributing = true;
+
+	return SkipGameCode;
+}
+
+DEFINE_HOOK(0x4AC411, DisplayClass_LeftPressAndDragging_DistributionDragUpdate, 0x6)
+{
+	enum { SkipGameCode = 0x4AC42E };
+
+	if (!DistributionModeHoldDownCommandClass::IsDragDistributing)
+		return 0;
+
+	GET_STACK(Point2D, currentScreen, STACK_OFFSET(0x18, -0x10));
+
+	const auto currentWorld = TacticalClass::Instance->ClientToCoords(currentScreen);
+	const auto diff = Point2D{
+		currentWorld.X - DistributionModeHoldDownCommandClass::DragStartCenter.X,
+		currentWorld.Y - DistributionModeHoldDownCommandClass::DragStartCenter.Y
+	};
+	const auto distance = static_cast<unsigned int>(diff.DistanceFrom({}));
+
+	Phobos::Config::DistributionSpreadRange = std::min(distance, DistributionSpreadRangeMax);
+	DistributionModeHoldDownCommandClass::ShowTime = SystemTimer::GetTime();
+
+	return SkipGameCode;
+}
+
+DEFINE_HOOK(0x4ABCA7, DisplayClass_LeftPressAndDragging_DistributionDragEnd, 0x6)
+{
+	enum { SkipGameCode = 0x4ABD07 };
+
+	if (!DistributionModeHoldDownCommandClass::IsDragDistributing)
+		return 0;
+
+	const bool noMove = !Phobos::Config::ApplyNoMoveCommand;
+	DistributionModeHoldDownCommandClass::ProcessDistributionMode(
+		DistributionModeHoldDownCommandClass::DragInfo, nullptr,
+		Phobos::Config::DistributionFilterMode, noMove);
+
+	DisplayClass::Instance.LeftPressAndDraggingRectangle = false;
+	DistributionModeHoldDownCommandClass::IsDragDistributing = false;
+	TacticalClass::StartDrawActionLineTimer();
+
+	return SkipGameCode;
+}
+
 /*
 TODO
-- More flexible range adjustment
-- Drag mouse to adjust the range
 - Target highlight within the range
 */

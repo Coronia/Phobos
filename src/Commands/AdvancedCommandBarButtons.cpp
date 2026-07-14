@@ -9,6 +9,9 @@
 
 #include <Utilities/Macro.h>
 
+std::vector<std::unique_ptr<AdvancedCommandBarButton>> AdvancedCommandBarButton::Array;
+int AdvancedCommandBarButton::TotalButtonCount = 0;
+
 void AdvancedCommandBarButton::RegisterButtons()
 {
 	// Vanilla buttons

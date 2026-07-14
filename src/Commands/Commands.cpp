@@ -66,20 +66,6 @@ DEFINE_HOOK(0x533066, CommandClassCallback_Register, 0x6)
 		MakeCommand<DistributionModeHoldDownCommandClass>();
 	}
 
-	if (Phobos::Config::AllowSwitchNoMoveCommand)
-		MakeCommand<SwitchNoMoveCommandClass>();
-
-	if (Phobos::Config::AllowDistributionCommand)
-	{
-		if (Phobos::Config::AllowDistributionCommand_SpreadMode)
-			MakeCommand<DistributionModeSpreadCommandClass>();
-
-		if (Phobos::Config::AllowDistributionCommand_FilterMode)
-			MakeCommand<DistributionModeFilterCommandClass>();
-
-		MakeCommand<DistributionModeHoldDownCommandClass>();
-	}
-
 	if (Phobos::Config::DevelopmentCommands)
 	{
 		MakeCommand<DamageDisplayCommandClass>();
