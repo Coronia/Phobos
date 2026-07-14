@@ -1,5 +1,6 @@
 #include "DistributionMode.h"
 
+#include "AdvancedCommandBarButtons.h"
 #include <Ext/Techno/Body.h>
 #include <Utilities/Helpers.Alex.h>
 #include <Helpers/Macro.h>
@@ -137,7 +138,7 @@ void DistributionModeHoldDownCommandClass::DistributionModeOn()
 
 	DistributionModeHoldDownCommandClass::Enabled = true;
 
-	if (const auto pButton = reinterpret_cast<ShapeButtonClass*(__fastcall*)(int)>(0x6CFD40)(ShapeButtonHelper::NewButtonIndexes[0]))
+	if (const auto pButton = AdvancedCommandBarButton::GetShapeButton("DistributionMode"))
 	{
 		if (!pButton->IsOn)
 			pButton->TurnOn();
@@ -159,7 +160,7 @@ void DistributionModeHoldDownCommandClass::DistributionModeOff()
 
 	DistributionModeHoldDownCommandClass::Enabled = false;
 
-	if (const auto pButton = reinterpret_cast<ShapeButtonClass*(__fastcall*)(int)>(0x6CFD40)(ShapeButtonHelper::NewButtonIndexes[0]))
+	if (const auto pButton = AdvancedCommandBarButton::GetShapeButton("DistributionMode"))
 	{
 		if (pButton->IsOn)
 			pButton->TurnOff();
@@ -390,7 +391,7 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 				}
 			}
 		}
-		else
+		else // Vanilla
 		{
 			LEA_STACK(CellStruct* const, pCell, STACK_OFFSET(0x18, 0x8));
 
@@ -429,6 +430,29 @@ DEFINE_HOOK(0x6DBE74, TacticalClass_DrawAllRadialIndicators_DrawDistributionRang
 	}
 
 	return 0;
+}
+
+const char* DistributionModeHoldDownButtonClass::GetName() const
+{
+	return "DistributionMode";
+}
+
+const char* DistributionModeHoldDownButtonClass::GetTipName() const
+{
+	return "Tip:DistributionMode";
+}
+
+bool DistributionModeHoldDownButtonClass::CanHoldDown() const
+{
+	return true;
+}
+
+void DistributionModeHoldDownButtonClass::Execute(bool isOn) const
+{
+	if (isOn)
+		DistributionModeHoldDownCommandClass::DistributionModeOn();
+	else
+		DistributionModeHoldDownCommandClass::DistributionModeOff();
 }
 
 /*

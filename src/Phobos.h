@@ -127,6 +127,17 @@ public:
 		static int DistributionSpreadMode;
 		static int DistributionFilterMode;
 		static int SuperWeaponSidebar_RequiredSignificance;
+		static bool AllowSwitchNoMoveCommand;
+		static bool AllowDistributionCommand;
+		static bool AllowDistributionCommand_SpreadMode;
+		static bool AllowDistributionCommand_SpreadModeScroll;
+		static bool AllowDistributionCommand_FilterMode;
+		static bool AllowDistributionCommand_AffectsAllies;
+		static bool AllowDistributionCommand_AffectsEnemies;
+		static bool AllowDistributionCommand_AffectsNeutral;
+		static bool ApplyNoMoveCommand;
+		static int DistributionSpreadMode;
+		static int DistributionFilterMode;
 	};
 
 	class Misc
