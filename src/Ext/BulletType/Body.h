@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <BulletTypeClass.h>
 
 #include <Utilities/Container.h>
@@ -140,6 +140,8 @@ public:
 
 		Valueable<bool> AU;
 
+		Valueable<int> ZAdjust;
+
 		// Ares 0.1
 		Valueable<bool> SubjectToSolid;
 
@@ -258,6 +260,7 @@ public:
 			, Parachuted_MaxFallRate {}
 			, BombParachute {}
 			, AU { false }
+			, ZAdjust { 0 }
 		{ }
 
 		virtual ~ExtData() = default;

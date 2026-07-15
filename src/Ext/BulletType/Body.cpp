@@ -1,4 +1,4 @@
-﻿#include "Body.h"
+#include "Body.h"
 
 #include <Ext/Bullet/Trajectories/PhobosActualTrajectory.h>
 
@@ -160,6 +160,8 @@ void BulletTypeExt::ExtData::LoadFromINIFile(CCINIClass* const pINI)
 		pSection = pThis->ImageFile;
 
 	this->LaserTrail_Types.Read(exArtINI, pSection, "LaserTrail.Types");
+
+	this->ZAdjust.Read(exArtINI, pSection, "ZAdjust");
 
 	this->TrajectoryValidation();
 }
@@ -335,6 +337,9 @@ void BulletTypeExt::ExtData::Serialize(T& Stm)
 		.Process(this->Parachuted_MaxFallRate)
 		.Process(this->BombParachute)
 		.Process(this->AU)
+		.Process(this->ZAdjust)
+
+		.Process(this->TrajectoryType) // just keep this shit at last
 		;
 }
 
