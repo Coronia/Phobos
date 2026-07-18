@@ -649,6 +649,7 @@ This page lists all the individual contributions to the project by their author.
   - Allow the aircraft to enter area guard mission and not crash immediately without any airport
   - Allow merging AOE damage to buildings into one
   - Fix the bug that `DeploysInto` and `UndeploysInto` will make damaged techno lose 1 health
+  - RA1-Style multi-turret and multi-barrel
   - Enhanced Straight/Bombard trajectory
   - New Parabola/Missile/Engrave/Tracing trajectory
   - New trajectory system with general functions
@@ -701,6 +702,9 @@ This page lists all the individual contributions to the project by their author.
   - Disable the credits indicator smooth transition
   - Add `selling`, `undeploying` and `harvesting` conditions to `DiscardOn`
   - `ZAdjust` for Projectiles
+  - Allow Laser drawing position update
+  - Customize the distance for `NoQueueUpToEnter` transport units to board passengers
+  - Fix the bug that `MissileSpawn=true` causes the spawnee launcher to crash immediately when attacking
 - **Ollerus**:
   - Build limit group enhancement
   - Customizable rocker amplitude
@@ -829,6 +833,7 @@ This page lists all the individual contributions to the project by their author.
   - Auto-remove earliest beacon
   - Allow beacon placement hotkey in single player
   - Adjust recruitable status on team member discharge
+  - RA1-Style multi-turret and multi-barrel
 - **solar-III (凤九歌)**
   - Target scanning delay customization (documentation)
   - Skip target scanning function calling for unarmed technos (documentation)
