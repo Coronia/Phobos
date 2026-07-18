@@ -498,7 +498,7 @@ DEFINE_HOOK(0x4687F8, BulletClass_Unlimbo_FlakScatter, 0x6)
 
 	if (pThis->WeaponType)
 	{
-		auto const pTypeExt = BulletTypeExt::ExtMap.Find(pThis->Type);
+		auto const pTypeExt = BulletTypeExt::Fetch(pThis->Type);
 
 		if (!(ScenarioClass::Instance->Random.RandomRanged(0, 100) <= pTypeExt->BallisticScatter_Chance * 100))
 		{

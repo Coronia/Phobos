@@ -30,7 +30,7 @@ public:
 		return static_cast<TechnoClass*>(this->GetAttachedObject());
 	}
 
-	TechnoTypeExt::ExtData* TypeExtData;
+	TechnoTypeExt* TypeExtData;
 	std::unique_ptr<ShieldClass> Shield;
 	std::vector<std::unique_ptr<LaserTrailClass>> LaserTrails;
 	std::vector<std::unique_ptr<AttachEffectClass>> AttachedEffects;

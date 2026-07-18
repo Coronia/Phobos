@@ -16,7 +16,7 @@ namespace LaserRT
 
 BulletExt::ExtContainer BulletExt::ExtMap;
 
-BulletExt::ExtData::~ExtData()
+BulletExt::~BulletExt()
 {
 	if (this->GroupIndex != -1)
 	{
@@ -44,10 +44,10 @@ BulletExt::ExtData::~ExtData()
 	}
 }
 
-void BulletExt::ExtData::InitializeOnUnlimbo()
+void BulletExt::InitializeOnUnlimbo()
 {
 	const auto pBullet = this->OwnerObject();
-	const auto pBulletExt = BulletExt::ExtMap.Find(pBullet);
+	const auto pBulletExt = BulletExt::Fetch(pBullet);
 	const auto pBulletTypeExt = pBulletExt->TypeExtData;
 
 	// Without a target, the game will inevitably crash before, so no need to check here
@@ -110,7 +110,7 @@ void BulletExt::ExtData::InitializeOnUnlimbo()
 	}
 }
 
-bool BulletExt::ExtData::CheckOnEarlyUpdate()
+bool BulletExt::CheckOnEarlyUpdate()
 {
 	// Update group index for members by themselves
 	if (this->TrajectoryGroup)
@@ -149,7 +149,7 @@ bool BulletExt::ExtData::CheckOnEarlyUpdate()
 	return false;
 }
 
-void BulletExt::ExtData::CheckOnPreDetonate()
+void BulletExt::CheckOnPreDetonate()
 {
 	const auto pBullet = this->OwnerObject();
 	const auto pBulletTypeExt = this->TypeExtData;
@@ -177,7 +177,7 @@ void BulletExt::ExtData::CheckOnPreDetonate()
 }
 
 // Launch additional weapons and warheads
-bool BulletExt::ExtData::FireAdditionals()
+bool BulletExt::FireAdditionals()
 {
 	const auto pType = this->TypeExtData;
 
@@ -206,7 +206,7 @@ bool BulletExt::ExtData::FireAdditionals()
 }
 
 // Detonate a extra warhead on the obstacle then detonate bullet itself
-void BulletExt::ExtData::DetonateOnObstacle()
+void BulletExt::DetonateOnObstacle()
 {
 	const auto pDetonateAt = this->ExtraCheck;
 
@@ -239,12 +239,12 @@ void BulletExt::ExtData::DetonateOnObstacle()
 
 	// Detonate extra warhead
 	const auto pFirer = pBullet->Owner;
-	const auto pOwner = pFirer ? pFirer->Owner : BulletExt::ExtMap.Find(pBullet)->FirerHouse;
+	const auto pOwner = pFirer ? pFirer->Owner : BulletExt::Fetch(pBullet)->FirerHouse;
 	this->ProximityDetonateAt(pOwner, pDetonateAt);
 }
 
 // Synchronization target inspection
-bool BulletExt::ExtData::CheckSynchronize()
+bool BulletExt::CheckSynchronize()
 {
 	const auto pBullet = this->OwnerObject();
 	const auto pType = this->TypeExtData;
@@ -273,7 +273,7 @@ bool BulletExt::ExtData::CheckSynchronize()
 }
 
 // Tolerance timer inspection
-bool BulletExt::ExtData::CheckNoTargetLifeTime()
+bool BulletExt::CheckNoTargetLifeTime()
 {
 	const auto pBullet = this->OwnerObject();
 	const auto pType = this->TypeExtData;
@@ -299,7 +299,7 @@ bool BulletExt::ExtData::CheckNoTargetLifeTime()
 }
 
 // Update trajectory capacity group index
-void BulletExt::ExtData::UpdateGroupIndex()
+void BulletExt::UpdateGroupIndex()
 {
 	const auto pBullet = this->OwnerObject();
 	auto& groupData = (*this->TrajectoryGroup)[pBullet->Type];
@@ -332,9 +332,9 @@ void BulletExt::ExtData::UpdateGroupIndex()
 }
 
 // Check and set the group
-bool BulletExt::CheckExceededCapacity(TechnoClass* pTechno, BulletTypeClass* pBulletType, BulletExt::ExtData* pBulletExt)
+bool BulletExt::CheckExceededCapacity(TechnoClass* pTechno, BulletTypeClass* pBulletType, BulletExt* pBulletExt)
 {
-	const auto pTechnoExt = TechnoExt::ExtMap.Find(pTechno);
+	const auto pTechnoExt = TechnoExt::Fetch(pTechno);
 
 	if (!pTechnoExt->TrajectoryGroup)
 		pTechnoExt->TrajectoryGroup = std::make_shared<PhobosMap<BulletTypeClass*, BulletGroupData>>();
@@ -344,7 +344,7 @@ bool BulletExt::CheckExceededCapacity(TechnoClass* pTechno, BulletTypeClass* pBu
 	const auto size = static_cast<int>(group.size());
 
 	if (!pBulletExt)
-		return size >= BulletTypeExt::ExtMap.Find(pBulletType)->CreateCapacity;
+		return size >= BulletTypeExt::Fetch(pBulletType)->CreateCapacity;
 
 	pBulletExt->TrajectoryGroup = pTechnoExt->TrajectoryGroup;
 
@@ -364,7 +364,7 @@ bool BulletExt::CheckExceededCapacity(TechnoClass* pTechno, BulletTypeClass* pBu
 	}
 }
 
-void BulletExt::ExtData::InterceptBullet(TechnoClass* pSource, BulletClass* pInterceptor)
+void BulletExt::InterceptBullet(TechnoClass* pSource, BulletClass* pInterceptor)
 {
 	const auto pThis = this->OwnerObject();
 	auto pTypeExt = this->TypeExtData;
@@ -501,7 +501,7 @@ inline void BulletExt::SimulatedFiringAnim(BulletClass* pBullet, HouseClass* pHo
 	if (animCounts <= 0)
 		return;
 
-	const auto pTraj = BulletExt::ExtMap.Find(pBullet)->Trajectory.get();
+	const auto pTraj = BulletExt::Fetch(pBullet)->Trajectory.get();
 	const auto velocityRadian = pTraj ? Math::atan2(pTraj->MovingVelocity.Y , pTraj->MovingVelocity.X) : Math::atan2(pBullet->Velocity.Y , pBullet->Velocity.X);
 	const auto pFirer = pBullet->Owner;
 	const auto pAnimType = pWeapon->Anim[(animCounts % 8 == 0) // Have direction
@@ -558,7 +558,7 @@ inline void BulletExt::SimulatedFiringLaser(BulletClass* pBullet, HouseClass* pH
 	if (!pWeapon->IsLaser)
 		return;
 
-	if (const auto pTrajType = BulletTypeExt::ExtMap.Find(pWeapon->Projectile)->TrajectoryType.get())
+	if (const auto pTrajType = BulletTypeExt::Fetch(pWeapon->Projectile)->TrajectoryType.get())
 	{
 		const auto flag = pTrajType->Flag();
 
