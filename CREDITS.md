@@ -551,6 +551,8 @@ This page lists all the individual contributions to the project by their author.
   - Fix the issue that `NoQueueUpToEnter` will clear passenger's planning tokens when entered transport
   - Fix incorrect shadow rendering positions for non-Aircraft units with `Locomotor=Fly`, and for Aircraft units being dragged by warheads with `IsLocomotor=yes`
   - Customize crash spin multiplier
+  - Customize reveal radius of `RevealToAll`
+  - Fix the bug that technos do not reset their link with the linked building when deactivated
 - **Apollo** - Translucent SHP drawing patches
 - **ststl**:
   - Customizable `ShowTimer` priority of superweapons
@@ -657,6 +659,7 @@ This page lists all the individual contributions to the project by their author.
   - Allow merging AOE damage to buildings into one
   - Fix the bug that `DeploysInto` and `UndeploysInto` will make damaged techno lose 1 health
   - RA1-Style multi-turret and multi-barrel
+  - Fix the issue of Ares' EMP not suspending the production of AI factories
   - Enhanced Straight/Bombard trajectory
   - New Parabola/Missile/Engrave/Tracing trajectory
   - New trajectory system with general functions
@@ -854,6 +857,8 @@ This page lists all the individual contributions to the project by their author.
   - Adjust recruitable status on team member discharge
   - RA1-Style multi-turret and multi-barrel
   - New hotkey to select the units within the current screen that are captured by non-permanent mind-controller
+  - Fix the issue that spawner or slave would execute some player commands
+  - Customize whether aircraft is a cargo plane
 - **solar-III (凤九歌)**
   - Target scanning delay customization (documentation)
   - Skip target scanning function calling for unarmed technos (documentation)

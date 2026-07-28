@@ -12,6 +12,7 @@
 #include <Ext/Scenario/Body.h>
 #include <Ext/Unit/Body.h>
 #include <Ext/UnitType/Body.h>
+#include <Ext/Building/Body.h>
 #include <Ext/WeaponType/Body.h>
 #include <Ext/WarheadType/Body.h>
 #include <Utilities/Helpers.Alex.h>
@@ -266,16 +267,30 @@ DEFINE_HOOK(0x6F42F7, TechnoClass_Init, 0x2)
 {
 	GET(TechnoClass*, pThis, ESI);
 
+	if (!pThis->GetTechnoType()) // Critical sanity check in s/l
+		return 0;
+
+	// No extension while a savegame is loading: either it comes from the extension
+	// stream, or the object is one the game is creating as part of the load and its
+	// extension - and this initialization with it - follows once the load settles.
+	if (auto const pExt = TechnoExt::TryFetch(pThis))
+		pExt->InitializeState();
+
+	return 0;
+}
+
+// The state a techno's extension gets when the techno itself is initialized. Also run
+// for extensions allocated after the fact, for technos the game created while a
+// savegame was loading.
+void TechnoExt::InitializeState()
+{
+	auto const pThis = this->OwnerObject();
 	auto const pType = pThis->GetTechnoType();
 
-	if (!pType) // Critical sanity check in s/l
-		return 0;
+	if (!pType)
+		return;
 
-	auto const pExt = TechnoExt::TryFetch(pThis);
-
-	if (!pExt) // constructed during savegame load; state comes from the stream instead
-		return 0;
-
+	auto const pExt = this;
 	auto const pTypeExt = TechnoTypeExt::Fetch(pType);
 	pExt->TypeExtData = pTypeExt;
 
@@ -306,8 +321,6 @@ DEFINE_HOOK(0x6F42F7, TechnoClass_Init, 0x2)
 
 	if (pThis->AbstractFlags & AbstractFlags::Foot)
 		pThis->Owner->RecheckTechTree = true; // for SW.AuxTechons and SW.NegTechnos
-
-	return 0;
 }
 
 DEFINE_HOOK(0x6F421C, TechnoClass_Init_DefaultDisguise, 0x6)
@@ -2313,3 +2326,65 @@ int WarpPerStep::TemporalClassFake::_GetWarpPerStep(int helperCount)
 }
 DEFINE_FUNCTION_JUMP(LJMP, 0x71AB10, WarpPerStep::TemporalClassFake::_GetWarpPerStep)
 
+namespace DeactivateTemp
+{
+	class TechnoClassFake final : public TechnoClass
+	{
+		void _Deactivate();
+	};
+}
+
+void DeactivateTemp::TechnoClassFake::_Deactivate()
+{
+	const auto pThis = static_cast<TechnoClass*>(this);
+
+	if (pThis->IsTether)
+	{
+		const auto pLink = pThis->GetNthLink();
+
+		if (pLink && pThis->GetCell()->GetBuilding() == pLink)
+			return;
+	}
+
+	pThis->Guard();
+	pThis->Deselect();
+
+	const auto pFoot = abstract_cast<FootClass*, true>(pThis);
+
+	if (pFoot)
+		pFoot->Locomotor->Power_Off();
+
+	const bool wasDeactivated = std::exchange(pThis->Deactivated, true);
+
+	if (wasDeactivated)
+		return;
+
+	const auto pType = pThis->GetTechnoType();
+
+	if (!Unsorted::ScenarioInit && pType->DeactivateSound != -1)
+		VocClass::PlayAt(pType->DeactivateSound, pThis->Location);
+
+	if (AresFunctions::SetSpotlight)
+	{
+		struct DummyTypeExtHere
+		{
+			char _[0x77];
+			bool HasSpotlight;
+		};
+
+		if (reinterpret_cast<DummyTypeExtHere*>(pType->align_2FC)->HasSpotlight)
+			AresFunctions::SetSpotlight(reinterpret_cast<void*>(pThis->align_154), nullptr);
+	}
+
+	if (pFoot)
+	{
+		if (abstract_cast<BuildingClass*>(pThis->GetNthLink()))
+			pThis->SendToEachLink(RadioCommand::NotifyUnlink);
+	}
+	else
+	{
+		const auto pBuilding = static_cast<BuildingClass*>(pThis);
+		BuildingExt::UpdateFactoryQueues(pBuilding);
+	}
+}
+DEFINE_FUNCTION_JUMP(LJMP, 0x70FC90, DeactivateTemp::TechnoClassFake::_Deactivate)
