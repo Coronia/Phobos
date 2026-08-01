@@ -359,7 +359,7 @@ void BulletTypeExt::SaveToStream(PhobosStreamWriter& Stm)
 // =============================
 // container
 
-BulletTypeExt::ExtContainer::ExtContainer() : Container("BulletTypeClass") { }
+BulletTypeExt::ExtContainer::ExtContainer() : Container("BulletTypeClass") {}
 
 BulletTypeExt::ExtContainer::~ExtContainer() = default;
 

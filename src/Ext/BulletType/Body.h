@@ -228,8 +228,8 @@ public:
 		, AAOnly { false }
 		, Arcing_AllowElevationInaccuracy {}
 		, ReturnWeapon {}
-		, ReturnWeapon_ApplyFirepowerMult {}
 		, SubjectToSolid { false }
+		, ReturnWeapon_ApplyFirepowerMult {}
 		, SubjectToGround { false }
 		, BallisticScatter_IncreaseByRange { false }
 		, BallisticScatter_MinRange {}

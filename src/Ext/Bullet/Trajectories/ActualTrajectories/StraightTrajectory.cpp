@@ -129,11 +129,14 @@ TrajectoryCheckReturnType StraightTrajectory::OnDetonateUpdate(const CoordStruct
 
 	const auto pBullet = this->Bullet;
 
-	// Close enough
-	const double range = (double)pType->DetonationDistance.Get();
+	if (!pType->PassThrough)
+	{
+		// Close enough
+		const double range = static_cast<double>(pType->DetonationDistance.Get());
 
-	if (!pType->PassThrough && pBullet->TargetCoords.DistanceFromSquared(position) < range * range)
-		return TrajectoryCheckReturnType::Detonate;
+		if (pBullet->TargetCoords.DistanceFromSquared(position) < range * range)
+			return TrajectoryCheckReturnType::Detonate;
+	}
 
 	return TrajectoryCheckReturnType::SkipGameCheck;
 }
@@ -181,7 +184,7 @@ void StraightTrajectory::FireTrajectory()
 
 	// Add random offset value
 	if (pBullet->Type->Inaccurate)
-		target = this->GetInaccurateTargetCoords(target, source.DistanceFrom(target));
+		target = this->GetInaccurateTargetCoords(target, BulletExt::GetScatterOffsets(pBullet, source, target));
 
 	// Determine the distance that the bullet can travel
 	if (!pType->PassThrough)

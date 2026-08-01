@@ -1,6 +1,11 @@
 #pragma once
 
+#include <BulletClass.h>
+
+#include <Ext/WeaponType/Body.h>
+#include <Utilities/EnumFunctions.h>
 #include <Utilities/TemplateDef.h>
+#include <Utilities/Savegame.h>
 
 enum class TrajectoryFlag : int
 {

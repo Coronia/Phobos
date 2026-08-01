@@ -1,7 +1,5 @@
 #include "BombardTrajectory.h"
 
-#include <LineTrail.h>
-
 #include <Ext/Anim/Body.h>
 
 std::unique_ptr<PhobosTrajectory> BombardTrajectoryType::CreateInstance(BulletClass* pBullet) const
@@ -154,7 +152,7 @@ TrajectoryCheckReturnType BombardTrajectory::OnDetonateUpdate(const CoordStruct&
 		return TrajectoryCheckReturnType::Detonate;
 
 	// Close enough
-	const double range = (double)pType->DetonationDistance.Get();
+	const double range = static_cast<double>(pType->DetonationDistance.Get());
 
 	if (pBullet->TargetCoords.DistanceFromSquared(position) < range * range)
 		return TrajectoryCheckReturnType::Detonate;
@@ -275,9 +273,9 @@ CoordStruct BombardTrajectory::CalculateMiddleCoords()
 
 	if (!pType->FallScatter_Linear)
 	{
-		const double angel = ScenarioClass::Instance->Random.RandomDouble() * Math::TwoPi;
-		scatterX = length * Math::cos(angel);
-		scatterY = length * Math::sin(angel);
+		const double angle = ScenarioClass::Instance->Random.RandomDouble() * Math::TwoPi;
+		scatterX = length * Math::cos(angle);
+		scatterY = length * Math::sin(angle);
 	}
 	else
 	{
@@ -327,7 +325,7 @@ void BombardTrajectory::CalculateTargetCoords()
 
 	// Add random offset value
 	if (pBullet->Type->Inaccurate)
-		target = this->GetInaccurateTargetCoords(target, source.DistanceFrom(target));
+		target = this->GetInaccurateTargetCoords(target, BulletExt::GetScatterOffsets(pBullet, source, target));
 }
 
 CoordStruct BombardTrajectory::CalculateBulletLeadTime()
