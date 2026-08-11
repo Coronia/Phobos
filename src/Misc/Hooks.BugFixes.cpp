@@ -858,7 +858,8 @@ DEFINE_HOOK(0x6B75AC, SpawnManagerClass_AI_SetDestinationForMissiles, 0x5)
 	auto const pTarget = pSpawnManager->Target;
 
 	// Oct 27, 2025 - Starkku: Restore old behaviour for building destinations to eliminate inaccuracy issues.
-	if (pTarget->WhatAmI() == AbstractType::Building)
+	// Aug 10, 2026 - Ollerus: Add a toggle since it'll affect the falling point and result in damage change.
+	if (!RulesExt::Global()->MissileSpawnAttackCell || pTarget->WhatAmI() == AbstractType::Building)
 	{
 		pSpawnTechno->SetDestination(pTarget, true);
 	}
@@ -3310,9 +3311,15 @@ DEFINE_HOOK(0x73992B, UnitClass_TryToDeploy_SetBuildingHealthPercentage, 0x7)
 DEFINE_HOOK_AGAIN(0x521BA7, FootClass_ReadyToNextMission_MovingCheck, 0x6); // Infantry
 DEFINE_HOOK(0x7442D6, FootClass_ReadyToNextMission_MovingCheck, 0x6) // Unit
 {
-	GET(FootClass*, pThis, ESI);
-	const auto pLoco = pThis->Locomotor.GetInterfacePtr();
-	R->AL(!locomotion_cast<JumpjetLocomotionClass*>(pLoco) && !locomotion_cast<HoverLocomotionClass*>(pLoco) && pLoco->Is_Moving_Now());
+	bool result = false;
+
+	if (RulesExt::Global()->ReadyToNextMission_MovingCheck)
+	{
+		GET(FootClass*, pThis, ESI);
+		result = pThis->Locomotor.GetInterfacePtr()->Is_Moving_Now();
+	}
+
+	R->AL(result);
 	return R->Origin() + 0xF;
 }
 
