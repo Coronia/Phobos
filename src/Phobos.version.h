@@ -116,7 +116,7 @@
 // SpecialBuild file flags: everything that is not a stable release - local dev, nightly and
 // pre-release builds. A pre-release is a RELEASE build that still has PRERELEASE_SUFFIX defined.
 #if !defined(RELEASE) || defined(PRERELEASE_SUFFIX)
-	#define TESTING_BUILD
+	//#define TESTING_BUILD
 #endif
 
 #define FILE_DESCRIPTION PRODUCT_NAME ", " PRODUCT_SUMMARY " (" BUILD_TYPE_NAME ")"
