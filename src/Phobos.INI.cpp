@@ -84,19 +84,21 @@ bool Phobos::Config::ToggleMessageListCommand = true;
 bool Phobos::Config::ToggleSuperWeaponSidebarCommand = true;
 bool Phobos::Config::DeselectObjectCommand = true;
 bool Phobos::Config::SelectCapturedCommand = false;
+bool Phobos::Config::AllowSwitchNoMoveCommand = false;
+bool Phobos::Config::ApplyNoMoveCommand = true;
 bool Phobos::Config::SuperWeaponSidebarCommands = false;
 bool Phobos::Config::DevelopmentCommands = true;
-bool Phobos::Config::AllowSwitchNoMoveCommand = false;
+// Distribution mode
 bool Phobos::Config::AllowDistributionCommand = false;
-bool Phobos::Config::AllowDistributionCommand_SpreadModeHotKey = true;
-bool Phobos::Config::AllowDistributionCommand_SpreadModeScroll = true;
-bool Phobos::Config::AllowDistributionCommand_SpreadModeDrag = true;
-bool Phobos::Config::AllowDistributionCommand_UseClick = true;
-bool Phobos::Config::AllowDistributionCommand_FilterMode = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsAllies = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsEnemies = true;
-bool Phobos::Config::AllowDistributionCommand_AffectsNeutral = true;
-bool Phobos::Config::ApplyNoMoveCommand = true;
+bool Phobos::Config::AllowDistributionCommandOnOwner = false;
+bool Phobos::Config::AllowDistributionCommandOnAllies = false;
+bool Phobos::Config::AllowDistributionCommandOnEnemies = false;
+bool Phobos::Config::AllowDistributionCommandOnNeutral = false;
+bool Phobos::Config::AllowDistributionFilterCommand = false;
+bool Phobos::Config::AllowDistributionSpreadCommand = true;
+bool Phobos::Config::AllowDistributionSpreadScroll = true;
+bool Phobos::Config::AllowDistributionSpreadDrag = true;
+bool Phobos::Config::AllowDistributionUseClick = true;
 unsigned int Phobos::Config::DistributionSpreadRange = 2048;
 unsigned int Phobos::Config::DistributionSpreadScrollStep = 256;
 int Phobos::Config::DistributionFilterMode = 2;
@@ -138,13 +140,9 @@ DEFINE_HOOK(0x5FACDF, OptionsClass_LoadSettings_LoadPhobosSettings, 0x5)
 	Phobos::Config::ShowGameTime = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "ShowGameTime", false);
 	Phobos::Config::ShowGameTime_BoardOpacity = CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "ShowGameTime.BoardOpacity", 40);
 
-	Phobos::Config::ApplyNoMoveCommand = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "DefaultApplyNoMoveCommand", true);
-	Phobos::Config::DistributionSpreadRange = static_cast<unsigned int>(CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DefaultDistributionSpreadRange", 2048));
-	Phobos::Config::DistributionSpreadRange = std::clamp(Phobos::Config::DistributionSpreadRange, 0u, 5120u);
-	Phobos::Config::DistributionSpreadScrollStep = static_cast<unsigned int>(CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DistributionSpreadScrollStep", 256));
-	Phobos::Config::DistributionSpreadScrollStep = std::max(Phobos::Config::DistributionSpreadScrollStep, 16u);
-	Phobos::Config::DistributionFilterMode = CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "DefaultDistributionFilterMode", 2);
-	Phobos::Config::DistributionFilterMode = std::clamp(Phobos::Config::DistributionFilterMode, 0, 3);
+	Phobos::Config::AllowDistributionSpreadScroll = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "AllowDistributionSpreadScroll", true);
+	Phobos::Config::AllowDistributionSpreadDrag = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "AllowDistributionSpreadDrag", true);
+	Phobos::Config::AllowDistributionUseClick = CCINIClass::INI_RA2MD.ReadBool(phobosSection, "AllowDistributionUseClick", true);
 
 	// Custom game speeds, 6 - i so that GS6 is index 0, just like in the engine
 	Phobos::Config::CampaignDefaultGameSpeed = 6 - CCINIClass::INI_RA2MD.ReadInteger(phobosSection, "CampaignDefaultGameSpeed", 4);
@@ -334,21 +332,27 @@ DEFINE_HOOK(0x52D21F, InitRules_ThingsThatShouldntBeSerailized, 0x6)
 	Phobos::Config::ToggleSuperWeaponSidebarCommand = pINI_RULESMD->ReadBool("GlobalControls", "ToggleSuperWeaponSidebarKeyEnabled", Phobos::Config::ToggleSuperWeaponSidebarCommand);
 	Phobos::Config::DeselectObjectCommand = pINI_RULESMD->ReadBool("GlobalControls", "DeselectObjectKeysEnabled", Phobos::Config::DeselectObjectCommand);
 	Phobos::Config::SelectCapturedCommand = pINI_RULESMD->ReadBool("GlobalControls", "SelectCapturedKeyEnabled", Phobos::Config::SelectCapturedCommand);
+	Phobos::Config::AllowSwitchNoMoveCommand = pINI_RULESMD->ReadBool("GlobalControls", "AllowSwitchNoMoveKeyEnabled", Phobos::Config::AllowSwitchNoMoveCommand);
+	Phobos::Config::ApplyNoMoveCommand = pINI_RULESMD->ReadBool("GlobalControls", "DefaultApplyNoMoveCommand", Phobos::Config::ApplyNoMoveCommand);
 	Phobos::Config::SuperWeaponSidebarCommands = pINI_RULESMD->ReadBool("GlobalControls", "SuperWeaponSidebarKeysEnabled", Phobos::Config::SuperWeaponSidebarCommands);
 #ifndef DEBUG
 	Phobos::Config::DevelopmentCommands = pINI_RULESMD->ReadBool("GlobalControls", "DebugKeysEnabled", Phobos::Config::DevelopmentCommands);
 #endif
-
-	Phobos::Config::AllowSwitchNoMoveCommand = pINI_RULESMD->ReadBool("GlobalControls", "AllowSwitchNoMoveCommand", Phobos::Config::AllowDistributionCommand);
+	// Distribution mode
 	Phobos::Config::AllowDistributionCommand = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand", Phobos::Config::AllowDistributionCommand);
-	Phobos::Config::AllowDistributionCommand_SpreadModeHotKey = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.SpreadModeHotKey", Phobos::Config::AllowDistributionCommand_SpreadModeHotKey);
-	Phobos::Config::AllowDistributionCommand_SpreadModeScroll = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.SpreadModeScroll", Phobos::Config::AllowDistributionCommand_SpreadModeScroll);
-	Phobos::Config::AllowDistributionCommand_SpreadModeDrag = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.SpreadModeDrag", Phobos::Config::AllowDistributionCommand_SpreadModeDrag);
-	Phobos::Config::AllowDistributionCommand_UseClick = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.UseClick", Phobos::Config::AllowDistributionCommand_UseClick);
-	Phobos::Config::AllowDistributionCommand_FilterMode = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.FilterMode", Phobos::Config::AllowDistributionCommand_FilterMode);
-	Phobos::Config::AllowDistributionCommand_AffectsAllies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsAllies", Phobos::Config::AllowDistributionCommand_AffectsAllies);
-	Phobos::Config::AllowDistributionCommand_AffectsEnemies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsEnemies", Phobos::Config::AllowDistributionCommand_AffectsEnemies);
-	Phobos::Config::AllowDistributionCommand_AffectsNeutral = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommand.AffectsNeutral", Phobos::Config::AllowDistributionCommand_AffectsNeutral);
+	Phobos::Config::AllowDistributionCommandOnOwner = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommandOnOwner", Phobos::Config::AllowDistributionCommandOnOwner);
+	Phobos::Config::AllowDistributionCommandOnAllies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommandOnAllies", Phobos::Config::AllowDistributionCommandOnAllies);
+	Phobos::Config::AllowDistributionCommandOnEnemies = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommandOnEnemies", Phobos::Config::AllowDistributionCommandOnEnemies);
+	Phobos::Config::AllowDistributionCommandOnNeutral = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionCommandOnNeutral", Phobos::Config::AllowDistributionCommandOnNeutral);
+	Phobos::Config::AllowDistributionSpreadCommand = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionSpreadKeyEnabled", Phobos::Config::AllowDistributionSpreadCommand);
+	Phobos::Config::AllowDistributionFilterCommand = pINI_RULESMD->ReadBool("GlobalControls", "AllowDistributionFilterKeyEnabled", Phobos::Config::AllowDistributionFilterCommand);
+
+	Phobos::Config::DistributionSpreadRange = static_cast<unsigned int>(pINI_RULESMD->ReadInteger("GlobalControls", "DefaultDistributionSpreadRange", Phobos::Config::DistributionSpreadRange));
+	Phobos::Config::DistributionSpreadRange = std::clamp(Phobos::Config::DistributionSpreadRange, 0u, 5120u);
+	Phobos::Config::DistributionSpreadScrollStep = static_cast<unsigned int>(pINI_RULESMD->ReadInteger("GlobalControls", "DistributionSpreadScrollStep", Phobos::Config::DistributionSpreadScrollStep));
+	Phobos::Config::DistributionSpreadScrollStep = std::max(Phobos::Config::DistributionSpreadScrollStep, 16u);
+	Phobos::Config::DistributionFilterMode = static_cast<unsigned int>(pINI_RULESMD->ReadInteger("GlobalControls", "DefaultDistributionFilterMode", Phobos::Config::DistributionFilterMode));
+	Phobos::Config::DistributionFilterMode = std::clamp(Phobos::Config::DistributionFilterMode, 0, 3);
 
 	return 0;
 }

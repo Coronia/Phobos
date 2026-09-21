@@ -75,10 +75,10 @@ DEFINE_HOOK(0x533066, CommandClassCallback_Register, 0x6)
 
 	if (Phobos::Config::AllowDistributionCommand)
 	{
-		if (Phobos::Config::AllowDistributionCommand_SpreadModeHotKey)
+		if (Phobos::Config::AllowDistributionSpreadCommand)
 			MakeCommand<DistributionModeSpreadCommandClass>();
 
-		if (Phobos::Config::AllowDistributionCommand_FilterMode)
+		if (Phobos::Config::AllowDistributionFilterCommand)
 			MakeCommand<DistributionModeFilterCommandClass>();
 
 		MakeCommand<DistributionModeHoldDownCommandClass>();
@@ -107,25 +107,19 @@ DEFINE_HOOK(0x533066, CommandClassCallback_Register, 0x6)
 
 static void MouseWheelDownCommand()
 {
-	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionCommand_SpreadModeScroll)
-		DistributionModeHoldDownCommandClass::DistributionSpreadModeReduce();
-
 	if (MessageColumnClass::Instance.IsHovering())
 		MessageColumnClass::Instance.ScrollDown();
 
-	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionCommand_SpreadModeScroll)
+	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionSpreadScroll)
 		DistributionModeHoldDownCommandClass::DistributionSpreadModeReduce();
 }
 
 static void MouseWheelUpCommand()
 {
-	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionCommand_SpreadModeScroll)
-		DistributionModeHoldDownCommandClass::DistributionSpreadModeExpand();
-
 	if (MessageColumnClass::Instance.IsHovering())
 		MessageColumnClass::Instance.ScrollUp();
 
-	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionCommand_SpreadModeScroll)
+	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionSpreadScroll)
 		DistributionModeHoldDownCommandClass::DistributionSpreadModeExpand();
 }
 

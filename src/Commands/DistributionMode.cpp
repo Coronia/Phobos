@@ -5,7 +5,6 @@
 #include <Utilities/Helpers.Alex.h>
 #include <Helpers/Macro.h>
 
-#include <HouseClass.h>
 #include <TacticalClass.h>
 #include <ShapeButtonClass.h>
 
@@ -253,24 +252,36 @@ void DistributionModeHoldDownCommandClass::ProcessWaypointCommand(int idxPath, u
 		ClickedWaypoint(pSelect, idxPath, idxWP);
 }
 
-bool grinderCheck(Action action, TechnoClass* pTechno)
+bool grinderCheck(Action action, TechnoClass* pTechno, TechnoTypeClass* pItemType = nullptr)
 {
-		if (!pTechno)
-			return true;
-
-		// Yeah, they use Action::Repair for grinder.
-		// Sounds like some black humor.
-		if (action != Action::Repair)
-			return true;
-
-		auto pItemType = pTechno->GetTechnoType();
-		
-		if (auto pBuildingItemType = abstract_cast<BuildingTypeClass*>(pItemType))
-		{
-			if (pBuildingItemType->Grinding)
-				return false;
-		}
+	if (!pTechno)
 		return true;
+
+	// Yeah, they use Action::Repair for grinder.
+	// Sounds like some black humor.
+	if (action != Action::Repair)
+		return true;
+
+	if (!pItemType)
+		pItemType = pTechno->GetTechnoType();
+		
+	if (const auto pBuildingItemType = abstract_cast<BuildingTypeClass*>(pItemType))
+	{
+		if (pBuildingItemType->Grinding)
+			return false;
+	}
+
+	return true;
+}
+
+bool DistributionModeHoldDownCommandClass::IsDistributionModeOwnerEligible(HouseClass* pOwner, Action action)
+{
+	return (pOwner->IsNeutral() ? Phobos::Config::AllowDistributionCommandOnNeutral :
+		(HouseClass::CurrentPlayer->IsAlliedWith(pOwner)
+			? (action != Action::Attack && action != Action::Sabotage && HouseClass::CurrentPlayer == pOwner
+			? Phobos::Config::AllowDistributionCommandOnOwner
+			: Phobos::Config::AllowDistributionCommandOnAllies)
+			: Phobos::Config::AllowDistributionCommandOnEnemies));
 }
 
 bool DistributionModeHoldDownCommandClass::IsDistributionModeEligible(unsigned int range, int count, Action action, TechnoClass* pTechno)
@@ -281,19 +292,22 @@ bool DistributionModeHoldDownCommandClass::IsDistributionModeEligible(unsigned i
 		&& action != Action::NoMove
 		&& !PlanningNodeClass::PlanningModeActive
 		&& pTechno
-		&& !pTechno->IsInAir()
 		&& grinderCheck(action, pTechno)
-		&& (pTechno->Owner->IsNeutral() ? Phobos::Config::AllowDistributionCommand_AffectsNeutral :
-			(HouseClass::CurrentPlayer->IsAlliedWith(pTechno->Owner)
-				? (Phobos::Config::AllowDistributionCommand_AffectsAllies && action != Action::Attack)
-				: Phobos::Config::AllowDistributionCommand_AffectsEnemies));
+		&& DistributionModeHoldDownCommandClass::IsDistributionModeOwnerEligible(pTechno->Owner, action);
 }
 
-std::vector<std::pair<TechnoClass*, int>> DistributionModeHoldDownCommandClass::CollectAndSortTargets(CoordStruct center, double range)
+std::vector<DistributionTargetInfo> DistributionModeHoldDownCommandClass::CollectAndSortTargets(CoordStruct center, double range)
 {
-	const auto pItems = Helpers::Alex::getCellSpreadItems(center, range);
+	// Flatten the center to the ground so the spread range is measured horizontally
+	// and in-air targets are within the same distance check.
+	center.Z = MapClass::Instance.GetCellFloorHeight(center);
 
-	std::vector<std::pair<TechnoClass*, int>> record;
+	if (MapClass::Instance.GetCellAt(center)->ContainsBridge())
+		center.Z += CellClass::BridgeHeight;
+
+	const auto pItems = Helpers::Alex::getCellSpreadItemsExt(center, range, true, true);
+
+	std::vector<DistributionTargetInfo> record;
 	record.reserve(pItems.size());
 
 	for (const auto& pItem : pItems)
@@ -304,7 +318,8 @@ std::vector<std::pair<TechnoClass*, int>> DistributionModeHoldDownCommandClass::
 		if (pItem->CloakState == CloakState::Cloaked && !pItem->GetCell()->Sensors_InclHouse(HouseClass::CurrentPlayer->ArrayIndex))
 			continue;
 
-		auto coords = pItem->GetCoords();
+		const auto itemCenter = pItem->GetCoords();
+		auto coords = itemCenter;
 
 		if (!MapClass::Instance.IsWithinUsableArea(coords))
 			continue;
@@ -315,15 +330,27 @@ std::vector<std::pair<TechnoClass*, int>> DistributionModeHoldDownCommandClass::
 			coords.Z += CellClass::BridgeHeight;
 
 		if (!MapClass::Instance.IsLocationShrouded(coords))
-			record.emplace_back(pItem, 0);
+		{
+			DistributionTargetInfo info;
+			info.pTechno = pItem;
+			info.Num = 0;
+			info.Center = itemCenter;
+			info.TargetIsNeutral = pItem->Owner->IsNeutral();
+			// Initialize passenger values
+			info.TotalPassenger = INT_MAX;
+			info.CurrentPassenger = 0;
+			info.BySize = false;
+			info.CanBeOccupied = false;
+			record.emplace_back(info);
+		}
 	}
 
-	std::sort(record.begin(), record.end(), [&center](const auto& pairA, const auto& pairB)
+	std::sort(record.begin(), record.end(), [&center](const auto& recordA, const auto& recordB)
 		{
-			const auto coordsA = pairA.first->GetCoords();
+			const auto coordsA = recordA.Center;
 			const double distanceA = Point2D{coordsA.X, coordsA.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
 
-			const auto coordsB = pairB.first->GetCoords();
+			const auto coordsB = recordB.Center;
 			const double distanceB = Point2D{coordsB.X, coordsB.Y}.DistanceFromSquared(Point2D{center.X, center.Y});
 
 			return distanceA < distanceB;
@@ -335,15 +362,17 @@ std::vector<std::pair<TechnoClass*, int>> DistributionModeHoldDownCommandClass::
 DistributionTargetInfo DistributionModeHoldDownCommandClass::CollectTargetInfo(TechnoClass* pTechno, Action action)
 {
 	DistributionTargetInfo info;
+	info.pTechno = pTechno;
 	info.Center = pTechno->GetCoords();
 	info.TargetIsNeutral = pTechno->Owner->IsNeutral();
 	info.pType = pTechno->GetTechnoType();
 	info.WhatAmI = pTechno->WhatAmI();
 	info.Action = action;
+	info.pFakeType = TechnoTypeExt::Fetch(info.pType)->FakeOf;
 	return info;
 }
 
-void DistributionModeHoldDownCommandClass::ProcessDistributionMode(const DistributionTargetInfo& info, ObjectClass* pTarget, int filterMode, bool noMove)
+void DistributionModeHoldDownCommandClass::ProcessDistributionMode(DistributionTargetInfo& info, ObjectClass* pTarget, int filterMode, bool noMove)
 {
 	VocClass::PlayGlobal(RulesExt::Global()->AddDistributionModeCommandSound, 0x2000, 1.0);
 	const auto spreadRange = Phobos::Config::DistributionSpreadRange;
@@ -351,57 +380,206 @@ void DistributionModeHoldDownCommandClass::ProcessDistributionMode(const Distrib
 
 	const size_t recordSize = record.size();
 	const size_t maxSize = recordSize;
+	Armor infoArmor = Armor::None;
+
+	if (filterMode == 1)
+	{
+		const auto pInfoShield = TechnoExt::Fetch(info.pTechno)->Shield.get();
+		infoArmor = pInfoShield ? Armor(pInfoShield->GetArmorType()) : info.pType->Armor;
+	}
+
+	bool handlePassenger = false;
+	bool handleOccupant = false;
+
+	if ((info.Action == Action::Enter || info.Action == Action::Repair) && HouseClass::CurrentPlayer->IsAlliedWith(info.pTechno->Owner))
+	{
+		if (info.WhatAmI == AbstractType::Building)
+		{
+			const auto pBldType = static_cast<BuildingTypeClass*>(info.pType);
+
+			if (pBldType->Passengers > 0 && (pBldType->InfantryAbsorb || pBldType->UnitAbsorb))
+			{
+				handlePassenger = true;
+				info.TotalPassenger = pBldType->Passengers;
+				info.CurrentPassenger = info.pTechno->Passengers.NumPassengers;
+			}
+		}
+		else if (info.pType->Passengers > 0)
+		{
+			handlePassenger = true;
+			info.TotalPassenger = info.pType->Passengers;
+			info.BySize = TechnoTypeExt::Fetch(info.pType)->Passengers_BySize;
+			info.CurrentPassenger = info.BySize ? info.pTechno->Passengers.GetTotalSize() : info.pTechno->Passengers.NumPassengers;
+		}
+	}
+	else if (info.Action == Action::Capture && info.WhatAmI == AbstractType::Building)
+	{
+		// both Engineer capture and garrison use Capture action. Additional check needs to be done
+		// Can't check house here since you can garrison neutral and enemy buildings
+		const auto pBldType = static_cast<BuildingTypeClass*>(info.pType);
+
+		if (pBldType->CanBeOccupied && pBldType->MaxNumberOccupants > 0)
+		{
+			handleOccupant = true;
+			info.TotalPassenger = pBldType->MaxNumberOccupants;
+			info.CurrentPassenger = static_cast<BuildingClass*>(info.pTechno)->Occupants.Count;
+			info.CanBeOccupied = true;
+		}
+	}
+
+	if (filterMode || handlePassenger || handleOccupant)
+	{
+		for (size_t i = 0; i < recordSize; ++i)
+		{
+			auto& item = record[i];
+			const auto pItemExt = TechnoExt::Fetch(item.pTechno);
+			const auto pItemTypeExt = pItemExt->TypeExtData;
+			const auto pItemType = pItemTypeExt->OwnerObject();
+
+			if (filterMode)
+			{
+				item.pType = pItemType;
+				item.pFakeType = pItemTypeExt->FakeOf;
+
+				if (filterMode == 1)
+				{
+					const auto pItemShield = pItemExt->Shield.get();
+					item.Armor = pItemShield ? Armor(pItemShield->GetArmorType()) : pItemType->Armor;
+				}
+
+				if (filterMode == 2)
+					item.WhatAmI = item.pTechno->WhatAmI();
+			}
+
+			if (!handlePassenger && !handleOccupant)
+				continue;
+
+			if (info.WhatAmI == AbstractType::Building)
+			{
+				const auto pBldType = static_cast<BuildingTypeClass*>(pItemType);
+
+				if (handleOccupant && pBldType->CanBeOccupied && pBldType->MaxNumberOccupants > 0) // Garrison
+				{
+					item.TotalPassenger = pBldType->MaxNumberOccupants;
+					item.CurrentPassenger = static_cast<BuildingClass*>(item.pTechno)->Occupants.Count;
+					item.CanBeOccupied = true;
+				}
+				else if (handlePassenger && pBldType->Passengers > 0 && (pBldType->InfantryAbsorb || pBldType->UnitAbsorb)) // Other Buildings
+				{
+					item.TotalPassenger = pBldType->Passengers;
+					item.CurrentPassenger = item.pTechno->Passengers.NumPassengers;
+				}
+			}
+			else if (handlePassenger && pItemType->Passengers > 0) // Other TechnoTypes
+			{
+				item.TotalPassenger = pItemType->Passengers;
+				item.BySize = pItemTypeExt->Passengers_BySize;
+				item.CurrentPassenger = item.BySize ? item.pTechno->Passengers.GetTotalSize() : item.pTechno->Passengers.NumPassengers;
+			}
+		}
+	}
+
+	std::vector<DistributionSelectInfo> selectedObjects;
+	selectedObjects.reserve(ObjectClass::CurrentObjects.Count);
+
+	for (const auto pSelect : ObjectClass::CurrentObjects)
+	{
+		DistributionSelectInfo selectInfo;
+		selectInfo.pTechno = pSelect;
+		selectInfo.Size = 0;
+		selectInfo.CanOccupy = false;
+
+		if ((handlePassenger || handleOccupant) && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
+		{
+			const auto pSelectType = static_cast<TechnoClass*>(pSelect)->GetTechnoType();
+			selectInfo.ID = pSelectType->get_ID();
+			selectInfo.Size = (int)pSelectType->Size;
+			
+			if (handleOccupant)
+			{
+				if (const auto pSelectInfType = abstract_cast<InfantryTypeClass*, true>(pSelectType))
+					selectInfo.CanOccupy = pSelectInfType->Occupier;
+			}
+		}
+
+		selectedObjects.emplace_back(selectInfo);
+	}
+
+	if (handlePassenger)
+	{
+		std::sort(selectedObjects.begin(), selectedObjects.end(), [](const auto& objectA, const auto& objectB)
+			{
+				if (objectA.Size == objectB.Size)
+					return strcmp(objectA.ID, objectB.ID) < 0;
+
+				return objectA.Size > objectB.Size;
+			});
+	}
+	else
+	{
+		std::sort(selectedObjects.begin(), selectedObjects.end(), [](const auto& objectA, const auto& objectB)
+			{
+				return strcmp(objectA.ID, objectB.ID) < 0;
+			});
+	}
+
 	int current = 1;
 
-	for (const auto& pSelect : ObjectClass::CurrentObjects)
+	for (const auto& selectInfo : selectedObjects)
 	{
 		size_t canTargetIndex = maxSize;
 		size_t newTargetIndex = maxSize;
+		int canTargetSize = 0;
 
 		for (size_t i = 0; i < recordSize; ++i)
 		{
-			const auto& [pItem, num] = record[i];
+			auto& item = record[i];
 
-			if (pSelect->MouseOverObject(pItem) != info.Action)
+			if (selectInfo.pTechno->MouseOverObject(item.pTechno) != info.Action)
 				continue;
 
-			if (!info.TargetIsNeutral && pItem->Owner->IsNeutral())
+			if (!info.TargetIsNeutral && item.TargetIsNeutral)
 				continue;
 
-			if (!grinderCheck(info.Action, pItem))
+			if (!grinderCheck(info.Action, item.pTechno, item.pType))
+				continue;
+
+			if (!DistributionModeHoldDownCommandClass::IsDistributionModeOwnerEligible(item.pTechno->Owner, info.Action))
 				continue;
 
 			if (filterMode)
 			{
-				const auto pItemType = pItem->GetTechnoType();
-
-				if (!pItemType)
-					continue;
-
-				if (TechnoTypeExt::Fetch(info.pType)->FakeOf != pItemType
-					&& TechnoTypeExt::Fetch(pItemType)->FakeOf != info.pType)
+				if (info.pFakeType != item.pType && item.pFakeType != info.pType)
 				{
 					if (filterMode == 1)
 					{
-						if (pItemType->Armor != info.pType->Armor)
+						if (item.Armor != infoArmor)
 							continue;
 					}
 					else if (filterMode == 2)
 					{
-						if (pItem->WhatAmI() != info.WhatAmI)
+						if (item.WhatAmI != info.WhatAmI)
 							continue;
 					}
 					else // filterMode == 3
 					{
-						if (TechnoTypeExt::GetSelectionGroupID(pItemType) != TechnoTypeExt::GetSelectionGroupID(info.pType))
+						if (TechnoTypeExt::GetSelectionGroupID(item.pType) != TechnoTypeExt::GetSelectionGroupID(info.pType))
 							continue;
 					}
 				}
 			}
 
-			canTargetIndex = i;
+			const int objectSize = selectInfo.Size > 0 ? (item.BySize ? selectInfo.Size : 1) : 0;
 
-			if (num < current)
+			if (handlePassenger && item.CurrentPassenger + objectSize > item.TotalPassenger)
+				continue;
+			else if (handleOccupant && item.CurrentPassenger + objectSize > item.TotalPassenger && item.CanBeOccupied && selectInfo.CanOccupy)
+				continue;
+
+			canTargetIndex = i;
+			canTargetSize = objectSize;
+
+			if (item.Num < current)
 			{
 				newTargetIndex = i;
 				break;
@@ -416,20 +594,28 @@ void DistributionModeHoldDownCommandClass::ProcessDistributionMode(const Distrib
 
 		if (newTargetIndex != maxSize)
 		{
-			auto& [pNewTarget, recordCount] = record[newTargetIndex];
+			auto& clickedItem = record[newTargetIndex];
 
-			ClickedTargetAction(pSelect, info.Action, pNewTarget);
+			ClickedTargetAction(selectInfo.pTechno, info.Action, clickedItem.pTechno);
 
-			++recordCount;
+			++clickedItem.Num;
+			clickedItem.CurrentPassenger += canTargetSize;
 			continue;
 		}
 
-		const auto currentAction = pTarget ? pSelect->MouseOverObject(pTarget) : Action::NoMove;
+		const auto currentAction = pTarget ? selectInfo.pTechno->MouseOverObject(pTarget) : Action::NoMove;
 
-		if (noMove && currentAction == Action::NoMove && (pSelect->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
-			AreaGuardAction(static_cast<TechnoClass*>(pSelect));
+		if ((noMove && currentAction == Action::NoMove && (selectInfo.pTechno->AbstractFlags & AbstractFlags::Techno) != AbstractFlags::None)
+			|| (handlePassenger && info.CurrentPassenger + canTargetSize > info.TotalPassenger)
+			|| (handleOccupant && info.CurrentPassenger + canTargetSize > info.TotalPassenger && info.CanBeOccupied && selectInfo.CanOccupy))
+		{
+			AreaGuardAction(static_cast<TechnoClass*>(selectInfo.pTechno));
+		}
 		else if (pTarget)
-			ClickedTargetAction(pSelect, currentAction, pTarget);
+		{
+			ClickedTargetAction(selectInfo.pTechno, currentAction, pTarget);
+			info.CurrentPassenger += canTargetSize;
+		}
 	}
 }
 
@@ -465,7 +651,7 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 
 	const int count = ObjectClass::CurrentObjects.Count;
 
-	if (!Phobos::Config::AllowDistributionCommand_UseClick)
+	if (!Phobos::Config::AllowDistributionUseClick)
 		return 0;
 
 	if (count > 0)
@@ -505,7 +691,7 @@ DEFINE_HOOK(0x4AE7B3, DisplayClass_ActiveClickWith_Iterate, 0x0)
 DEFINE_HOOK(0x6DBE74, TacticalClass_DrawAllRadialIndicators_DrawDistributionRange, 0x7)
 {
 	if (!DistributionModeHoldDownCommandClass::IsDragDistributing
-		&& (!Phobos::Config::AllowDistributionCommand_UseClick
+		&& (!Phobos::Config::AllowDistributionUseClick
 			|| (!DistributionModeHoldDownCommandClass::Enabled && SystemTimer::GetTime() - DistributionModeHoldDownCommandClass::ShowTime > 30)))
 	{
 		return 0;
@@ -555,7 +741,7 @@ DEFINE_HOOK(0x4AC4B9, DisplayClass_LeftPressAndDragging_DistributionDragStart, 0
 {
 	enum { SkipGameCode = 0x4AC4DF };
 
-	if (!DistributionModeHoldDownCommandClass::Enabled || !Phobos::Config::AllowDistributionCommand_SpreadModeDrag)
+	if (!DistributionModeHoldDownCommandClass::Enabled || !Phobos::Config::AllowDistributionSpreadDrag)
 		return 0;
 
 	const int count = ObjectClass::CurrentObjects.Count;

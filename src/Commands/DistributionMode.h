@@ -3,17 +3,36 @@
 #include "Commands.h"
 #include "AdvancedCommandBarButtons.h"
 
+#include <HouseClass.h>
+
 class ObjectClass;
 class TechnoClass;
 class TechnoTypeClass;
 
 struct DistributionTargetInfo
 {
+	TechnoClass* pTechno;
 	CoordStruct Center;
+	int Num;
 	bool TargetIsNeutral;
 	TechnoTypeClass* pType;
+	TechnoTypeClass* pFakeType;
 	AbstractType WhatAmI;
+	Armor Armor;
 	Action Action;
+	int Size;
+	int TotalPassenger;
+	int CurrentPassenger;
+	bool BySize;
+	bool CanBeOccupied;
+};
+
+struct DistributionSelectInfo
+{
+	ObjectClass* pTechno;
+	const char* ID;
+	int Size;
+	bool CanOccupy;
 };
 
 class SwitchNoMoveCommandClass : public CommandClass
@@ -78,9 +97,10 @@ public:
 
 	static void ProcessWaypointCommand(int idxPath, unsigned char idxWP);
 	static bool IsDistributionModeEligible(unsigned int range, int count, Action action, TechnoClass* pTechno);
+	static bool IsDistributionModeOwnerEligible(HouseClass* pOwner, Action action);
 	static DistributionTargetInfo CollectTargetInfo(TechnoClass* pTechno, Action action);
-	static std::vector<std::pair<TechnoClass*, int>> CollectAndSortTargets(CoordStruct center, double range);
-	static void ProcessDistributionMode(const DistributionTargetInfo& info, ObjectClass* pTarget, int filterMode, bool noMove);
+	static std::vector<DistributionTargetInfo> CollectAndSortTargets(CoordStruct center, double range);
+	static void ProcessDistributionMode(DistributionTargetInfo& info, ObjectClass* pTarget, int filterMode, bool noMove);
 	static void ProcessNormalTargetClick(ObjectClass* pTarget, Action action, bool noMove);
 	static void ProcessCellClick(CellStruct* pCell, Action action);
 };
