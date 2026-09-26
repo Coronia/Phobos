@@ -900,6 +900,8 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 	int currentTypeCount = 0;
 	int currentSourceCount = 0;
 	const bool cumulative = pType->Cumulative && checkCumulative;
+	const bool countBySource = pType->CountBySource;
+	const bool countByOwner = pType->CountByOwner;
 	AttachEffectClass* match = nullptr;
 	std::vector<AttachEffectClass*> cumulativeMatches;
 	cumulativeMatches.reserve(targetAEs.size());
@@ -910,6 +912,12 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 
 		if (attachEffect->GetType() == pType)
 		{
+			if (countBySource && !attachEffect->IsFromSource(pInvoker, pSource))
+				continue;
+
+			if (countByOwner && pInvokerHouse != (attachEffect->GetInvoker() ? attachEffect->GetInvoker()->Owner : attachEffect->GetInvokerHouse()))
+				continue;
+
 			currentTypeCount++;
 
 			if (!cumulative)
@@ -928,14 +936,13 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 						attachEffect->CreateAnim();
 				}
 
-				AttachEffectTypeClass::HandleEvent(pTarget);
-
 				if (attachEffect->ShouldUpdateAnim)
 				{
 					updateAnim = true;
 					attachEffect->ShouldUpdateAnim = false;
 				}
 
+				AttachEffectTypeClass::HandleEvent(pTarget);
 				return nullptr;
 			}
 			else
@@ -993,6 +1000,18 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 					updateAnim = true;
 					match->ShouldUpdateAnim = false;
 				}
+			}
+
+			AttachEffectTypeClass::HandleEvent(pTarget);
+			return nullptr;
+		}
+		else if ((pType->DiscardOn & DiscardCondition::MaxCount) != DiscardCondition::None && 
+			((pType->Cumulative_MaxCount >= 0 && currentTypeCount + 1 >= pType->Cumulative_MaxCount)
+			|| (attachParams.CumulativeSourceMaxCount >= 0 && currentSourceCount + 1 >= attachParams.CumulativeSourceMaxCount)))
+		{
+			for (auto const& ae : cumulativeMatches)
+			{
+				ae->ShouldBeDiscarded = true;
 			}
 
 			AttachEffectTypeClass::HandleEvent(pTarget);

@@ -107,6 +107,8 @@ void AttachEffectTypeClass::LoadFromINI(CCINIClass* pINI)
 	this->Duration_ApplyArmorMultOnTarget.Read(exINI, pSection, "Duration.ApplyArmorMultOnTarget");
 	this->Cumulative.Read(exINI, pSection, "Cumulative");
 	this->Cumulative_MaxCount.Read(exINI, pSection, "Cumulative.MaxCount");
+	this->CountBySource.Read(exINI, pSection, "CountBySource");
+	this->CountByOwner.Read(exINI, pSection, "CountByOwner");
 	this->Powered.Read(exINI, pSection, "Powered");
 	this->DiscardOn.Read(exINI, pSection, "DiscardOn");
 	this->DiscardOn_Ammo_MinimumAmount.Read(exINI, pSection, "DiscardOn.Ammo.MinimumAmount");
@@ -277,6 +279,8 @@ void AttachEffectTypeClass::Serialize(T& Stm)
 		.Process(this->Duration_ApplyArmorMultOnTarget)
 		.Process(this->Cumulative)
 		.Process(this->Cumulative_MaxCount)
+		.Process(this->CountBySource)
+		.Process(this->CountByOwner)
 		.Process(this->Powered)
 		.Process(this->DiscardOn)
 		.Process(this->DiscardOn_Ammo_MinimumAmount)
@@ -462,6 +466,10 @@ namespace detail
 				else if (!_strcmpi(cur, "ownerchange"))
 				{
 					parsed |= DiscardCondition::OwnerChange;
+				}
+				else if (!_strcmpi(cur, "maxcount"))
+				{
+					parsed |= DiscardCondition::MaxCount;
 				}
 				else
 				{

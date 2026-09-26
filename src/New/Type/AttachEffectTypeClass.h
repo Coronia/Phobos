@@ -28,7 +28,8 @@ enum class DiscardCondition : unsigned int
 	LandType = 0x4000,
 	Sequence = 0x8000,
 	ReceivedDamage = 0x10000,
-	OwnerChange = 0x20000
+	OwnerChange = 0x20000,
+	MaxCount = 0x40000
 };
 
 MAKE_ENUM_FLAGS(DiscardCondition);
@@ -59,6 +60,8 @@ public:
 	Valueable<bool> Duration_ApplyArmorMultOnTarget;
 	Valueable<bool> Cumulative;
 	Valueable<int> Cumulative_MaxCount;
+	Valueable<bool> CountBySource;
+	Valueable<bool> CountByOwner;
 	Valueable<bool> Powered;
 	Valueable<DiscardCondition> DiscardOn;
 	Valueable<int> DiscardOn_Ammo_MinimumAmount;
@@ -150,6 +153,8 @@ public:
 		, Duration_ApplyArmorMultOnTarget { false }
 		, Cumulative { false }
 		, Cumulative_MaxCount { -1 }
+		, CountBySource { false }
+		, CountByOwner { false }
 		, Powered { false }
 		, DiscardOn { DiscardCondition::None }
 		, DiscardOn_Ammo_MinimumAmount { -1 }
