@@ -77,6 +77,9 @@ AttachEffectClass::AttachEffectClass(AttachEffectTypeClass* pType, TechnoClass* 
 			&& (!pInvokerHouse || EnumFunctions::CanTargetHouse(pType->ArmorMultiplier_AffectsHouse, pTechno->Owner, pInvokerHouse))))
 		{
 			armorMultiplier *= pType->ArmorMultiplier;
+
+			if (pType->ArmorMultiplier_Delay > 0)
+				this->ArmorMultiplierTimer.Start(pType->ArmorMultiplier_Delay);
 		}
 
 		duration = Math::max(static_cast<int>(duration / armorMultiplier), 0);
@@ -345,7 +348,7 @@ void AttachEffectClass::UpdateConditionalAnimDrawingLogic()
 	{
 		auto const pTechnoExt = TechnoExt::Fetch(this->Techno);
 
-		if (pTechnoExt->HasAttachedEffects(this->Type->Animation_HideIfAttachedWith, false, false, nullptr, nullptr, nullptr, nullptr))
+		if (pTechnoExt->HasAttachedEffects(this->Type->Animation_HideIfAttachedWith, false, false, false, nullptr, nullptr, nullptr, nullptr))
 		{
 			// Inlined because calling KillAnim() would cause recursive calls to this function.
 			if (this->Animation)
@@ -369,7 +372,7 @@ void AttachEffectClass::UpdateConditionalAnimDrawingLogic()
 
 		for (auto const& drawOffset : this->Type->Animation_DrawOffsets)
 		{
-			if (drawOffset.RequiredTypes.size() < 1 || pTechnoExt->HasAttachedEffects(drawOffset.RequiredTypes, false, false, nullptr, nullptr, nullptr, nullptr, true))
+			if (drawOffset.RequiredTypes.size() < 1 || pTechnoExt->HasAttachedEffects(drawOffset.RequiredTypes, false, false, false, nullptr, nullptr, nullptr, nullptr, true))
 				pAnimExt->AEDrawOffset += drawOffset.Offset;
 		}
 	}
@@ -897,6 +900,8 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 	int currentTypeCount = 0;
 	int currentSourceCount = 0;
 	const bool cumulative = pType->Cumulative && checkCumulative;
+	const bool countBySource = pType->CountBySource;
+	const bool countByOwner = pType->CountByOwner;
 	AttachEffectClass* match = nullptr;
 	std::vector<AttachEffectClass*> cumulativeMatches;
 	cumulativeMatches.reserve(targetAEs.size());
@@ -907,6 +912,12 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 
 		if (attachEffect->GetType() == pType)
 		{
+			if (countBySource && !attachEffect->IsFromSource(pInvoker, pSource))
+				continue;
+
+			if (countByOwner && pInvokerHouse != (attachEffect->GetInvoker() ? attachEffect->GetInvoker()->Owner : attachEffect->GetInvokerHouse()))
+				continue;
+
 			currentTypeCount++;
 
 			if (!cumulative)
@@ -925,14 +936,13 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 						attachEffect->CreateAnim();
 				}
 
-				AttachEffectTypeClass::HandleEvent(pTarget);
-
 				if (attachEffect->ShouldUpdateAnim)
 				{
 					updateAnim = true;
 					attachEffect->ShouldUpdateAnim = false;
 				}
 
+				AttachEffectTypeClass::HandleEvent(pTarget);
 				return nullptr;
 			}
 			else
@@ -990,6 +1000,18 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 					updateAnim = true;
 					match->ShouldUpdateAnim = false;
 				}
+			}
+
+			AttachEffectTypeClass::HandleEvent(pTarget);
+			return nullptr;
+		}
+		else if ((pType->DiscardOn & DiscardCondition::MaxCount) != DiscardCondition::None && 
+			((pType->Cumulative_MaxCount >= 0 && currentTypeCount + 1 >= pType->Cumulative_MaxCount)
+			|| (attachParams.CumulativeSourceMaxCount >= 0 && currentSourceCount + 1 >= attachParams.CumulativeSourceMaxCount)))
+		{
+			for (auto const& ae : cumulativeMatches)
+			{
+				ae->ShouldBeDiscarded = true;
 			}
 
 			AttachEffectTypeClass::HandleEvent(pTarget);
@@ -1313,6 +1335,13 @@ void AttachEffectClass::TransferAttachedEffects(TechnoClass* pSource, TechnoClas
 				// discard count
 				pAE->FiringCount = attachEffect->FiringCount;
 				pAE->ReceivedDamageCount = attachEffect->ReceivedDamageCount;
+
+				// delay
+				if (type->ArmorMultiplier_Delay > 0 && attachEffect->ArmorMultiplierTimer.HasTimeLeft())
+					pAE->ArmorMultiplierTimer.Start(attachEffect->ArmorMultiplierTimer.GetTimeLeft());
+
+				if (type->ReflectDamage_Delay > 0 && attachEffect->ReflectDamageTimer.HasTimeLeft())
+					pAE->ReflectDamageTimer.Start(attachEffect->ReflectDamageTimer.GetTimeLeft());
 			}
 		}
 
@@ -1405,6 +1434,8 @@ bool AttachEffectClass::Serialize(T& Stm)
 		.Process(this->LastSequenceCheck)
 		.Process(this->FiringCount)
 		.Process(this->ReceivedDamageCount)
+		.Process(this->ArmorMultiplierTimer)
+		.Process(this->ReflectDamageTimer)
 		.Success();
 }
 
