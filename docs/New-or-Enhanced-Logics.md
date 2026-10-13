@@ -56,12 +56,14 @@ This page describes all the engine features that are either new and introduced b
       - `Animation.DrawOffsetN.RequiredTypes` contains list other AttachEffectTypes that need to be attached on the same techno as the current one for the draw offset rule to apply. Note that this does not currently work correctly together with `Animation.HideIfAttachedWith`, animations hidden by this may not cause drawing offset rules to be updated even if they should.
   - `CumulativeAnimations` can be used to declare a list of animations used for `Cumulative=true` types instead of `Animation`. An animation is picked from the list in order matching the number of active instances of the type on the object, with last listed animation used if number is higher than the number of listed animations. This animation is only displayed once and is transferred from the effect to another of same type (specifically one with longest remaining duration), if such exists, upon expiration or removal. Note that because `Cumulative.MaxCount` limits the number of effects of same type that can be applied this can cause animations to 'flicker' here as effects expire before new ones can be applied in some circumstances.
     - `CumulativeAnimations.RestartOnChange` determines if the animation playback is restarted when the type of animation changes, if not then playback resumes at frame at same position relative to the animation's length.
+    - `CumulativeAnimations.CountIncrement` controls how many active instances are required to move onto next animation in the list. Has to be greater than 0, values below 1 will behave as if it was set to 1 and will output developer warning in the log.
   - Attached effect can fire off a weapon when expired / removed / object dies by setting `ExpireWeapon`.
     - `ExpireWeapon.TriggerOn` determines the exact conditions upon which the weapon is fired, defaults to `expire` which means only if the effect naturally expires.
     - `ExpireWeapon.CumulativeOnlyOnce`, if set to true, makes it so that `Cumulative=true` attached effects only detonate the weapon once period, instead of once per active instance. On `remove` and `expire` condition this means it will only detonate after last instance has expired or been removed.
     - `ExpireWeapon.UseInvokerAsOwner` can be used to set the house and TechnoType that created the effect (e.g firer of the weapon that applied it) as the weapon's owner & invoker instead of the object the effect is attached to.
   - `Tint.Color` & `Tint.Intensity` can be used to set a color tint effect and additive lighting increase/decrease on the object the effect is attached to, respectively.
     - `Tint.VisibleToHouses` can be used to control which houses can see the tint effect.
+    - `Tint.Cumulative` can be used to customize if the tinting stacks with effects that have `Cumulative` set to true.
   - `FirepowerMultiplier`, `ArmorMultiplier`, `SpeedMultiplier` and `ROFMultiplier` can be used to modify the object's firepower, armor strength, movement speed and weapon reload rate, respectively.
     - `ArmorMultiplier.AllowWarheads` and `ArmorMultiplier.DisallowWarheads` can be used to restrict which Warheads the armor multiplier is applied to when dealing damage.
     - `ArmorMultiplier.Chance` can be used to set the chance of whether the armor multiplier will take effect or not when taking damage.
@@ -178,13 +180,15 @@ Animation.DrawOffsetN=0,0                          ; X,Y, pixels relative to def
 Animation.DrawOffsetN.RequiredTypes=               ; List of AttachEffectTypes
 CumulativeAnimations=                              ; List of AnimationTypes
 CumulativeAnimations.RestartOnChange=true          ; boolean
+CumulativeAnimations.CountIncrement=1              ; integer
 ExpireWeapon=                                      ; WeaponType
 ExpireWeapon.TriggerOn=expire                      ; List of expire weapon trigger condition enumeration (none|expire|remove|death|discard|all)
 ExpireWeapon.CumulativeOnlyOnce=false              ; boolean
 ExpireWeapon.UseInvokerAsOwner=false               ; boolean
-Tint.Color=                                        ; integer - Red,Green,Blue
-Tint.Intensity=                                    ; floating point value
+Tint.Color=0,0,0                                   ; integer - Red,Green,Blue
+Tint.Intensity=0.0                                 ; floating point value
 Tint.VisibleToHouses=all                           ; List of Affected House Enumeration (none|owner/self|allies/ally|team|enemies/enemy|neutral|all)
+Tint.Cumulative=true                               ; boolean
 FirepowerMultiplier=1.0                            ; floating point value
 ArmorMultiplier=1.0                                ; floating point value
 ArmorMultiplier.AllowWarheads=                     ; List of WarheadTypes
@@ -470,7 +474,7 @@ AllowTransfer=                              ; boolean
 AllowTransfer.Convert=                      ; boolean
 ImmuneToBerserk=no                          ; boolean
 ImmuneToCrit=no                             ; boolean
-Tint.Color=                                 ; integer - Red,Green,Blue
+Tint.Color=0,0,0                            ; integer - Red,Green,Blue
 Tint.Intensity=0.0                          ; floating point value
 Tint.VisibleToHouses=all                    ; List of Affected House Enumeration (none|owner/self|allies/ally|team|enemies/enemy|neutral|all)
 
@@ -732,6 +736,21 @@ DetachedReport=  ; Sound entry
 
 ## Buildings
 
+### Allow Ares Academy add country-level filters
+
+- Ares' Academy feature could previously only add `Academy.Types` and `Academy.Ignore` to buildings. Now, countries for which `Academy.AllowCountryFilter` is set to `true` will use the academy's `Academy.Country.Types.*` and `Academy.Country.Ignore.*` settings instead of `Academy.Types` and `Academy.Ignore`.
+
+In `rulesmd.ini`:
+```ini
+[SOMECOUNTRY]                       ; Country
+Academy.AllowCountryFilter=false    ; boolean
+
+[SOMEBUILDING]                      ; BuildingType, belonging to a house with Academy.AllowCountryFilter=true
+Academy.Country.Types.N=            ; List of TechnoType, empty for all types
+Academy.Country.Ignore.N=           ; List of TechnoType
+; Where N is 0,1,2...15.
+```
+
 ### Build area customizations
 
 - There are now additional customizations available for building placement next to other buildings.
@@ -857,6 +876,7 @@ SpyEffect.InfiltratorSuperWeapon=  ; SuperWeaponType
 ### Allow infantry to perform type conversion when deploying and undeploying
 
 - Now infantry can perform type conversion immediately after the `Deploy` or `Undeploy` sequence action has been executed.
+  - If a deployable infantry has no deploy sequence, it will immediately execute `Convert.Deploy` after a deploy order is issued, just like deployable vehicles.
 
 In `rulesmd.ini`:
 ```ini
@@ -2717,44 +2737,6 @@ AttackMove.Aggressive=         ; boolean, default to [General] -> AttackMove.Agg
 AttackMove.UpdateTarget=       ; boolean, default to [General] -> AttackMove.UpdateTarget
 ```
 
-### Attack move - follow
-
-- Now you can have some units following surrounding units when executing an attack move command. The follow behavior is equivalent to the behavior of follow command (`[Ctrl]+[Alt]`).
-  - Use `AttackMove.Follow.IncludeAir` to determine whether the follower will follow an air unit.
-  - Mind control units with `AttackMove.Follow.IfMindControlIsFull=true` set will follow if they reach the capacity.
-- This feature should be useful for supportive units such as medics and repairers.
-
-In `rulesmd.ini`:
-```ini
-[SOMETECHNO]                                     ; TechnoType
-AttackMove.Follow=false                          ; boolean
-AttackMove.Follow.IncludeAir=false               ; boolean
-AttackMove.Follow.IfMindControlIsFull=false      ; boolean
-```
-
-### Attack move - without weapon
-
-- In vanilla, attack move command is not allowed to be given to units without weapons. Now you can disable this hardcoded behavior using `AttackMove.IgnoreWeaponCheck=true`.
-  - Unarmed units cannot actually execute attack move commands. This feature is to prevent the attack move pointer from being disabled when you select unarmed units and other units at the same time.
-
-In `rulesmd.ini`:
-```ini
-[General]
-AttackMove.IgnoreWeaponCheck=false    ; boolean
-```
-
-### Attack non-threatening structures (Techno)
-
-- You can now freely configure whether units can automatically target non-threatening structures.
-  - `AutoTarget.NoThreatBuildings` affects player-controlled units, `AutoTargetAI.NoThreatBuildings` affects other units.
-
-In `rulesmd.ini`:
-```ini
-[General]
-AutoTarget.NoThreatBuildings=false      ; boolean
-AutoTargetAI.NoThreatBuildings=true     ; boolean
-```
-
 ### Aircraft spawner customizations
 
 ![image](_static/images/spawnrange-01.gif)
@@ -2792,6 +2774,44 @@ Spawner.RecycleOnTurret=           ; boolean, default to [General] -> Spawner.Re
 
 ```{note}
 If you set recycle FLH, it is best to set a recycle range of at least `0.5` at the same time. Otherwise, the spawner may not recycle correctly.
+```
+
+### Attack move - follow
+
+- Now you can have some units following surrounding units when executing an attack move command. The follow behavior is equivalent to the behavior of follow command (`[Ctrl]+[Alt]`).
+  - Use `AttackMove.Follow.IncludeAir` to determine whether the follower will follow an air unit.
+  - Mind control units with `AttackMove.Follow.IfMindControlIsFull=true` set will follow if they reach the capacity.
+- This feature should be useful for supportive units such as medics and repairers.
+
+In `rulesmd.ini`:
+```ini
+[SOMETECHNO]                                     ; TechnoType
+AttackMove.Follow=false                          ; boolean
+AttackMove.Follow.IncludeAir=false               ; boolean
+AttackMove.Follow.IfMindControlIsFull=false      ; boolean
+```
+
+### Attack move - without weapon
+
+- In vanilla, attack move command is not allowed to be given to units without weapons. Now you can disable this hardcoded behavior using `AttackMove.IgnoreWeaponCheck=true`.
+  - Unarmed units cannot actually execute attack move commands. This feature is to prevent the attack move pointer from being disabled when you select unarmed units and other units at the same time.
+
+In `rulesmd.ini`:
+```ini
+[General]
+AttackMove.IgnoreWeaponCheck=false    ; boolean
+```
+
+### Attack non-threatening structures (Techno)
+
+- You can now freely configure whether units can automatically target non-threatening structures.
+  - `AutoTarget.NoThreatBuildings` affects player-controlled units, `AutoTargetAI.NoThreatBuildings` affects other units.
+
+In `rulesmd.ini`:
+```ini
+[General]
+AutoTarget.NoThreatBuildings=false      ; boolean
+AutoTargetAI.NoThreatBuildings=true     ; boolean
 ```
 
 ### Automatic conversion based on ammo
@@ -2987,7 +3007,7 @@ Convert.ComputerToHuman=    ; TechnoType
 In `rulesmd.ini`:
 ```ini
 [SOMETECHNO]              ; TechnoType
-Tint.Color=               ; integer - Red,Green,Blue
+Tint.Color=0,0,0          ; integer - Red,Green,Blue
 Tint.Intensity=0.0        ; floating point value
 Tint.VisibleToHouses=all  ; List of Affected House Enumeration (none|owner/self|allies/ally|team|enemies/enemy|neutral|all)
 ```
@@ -3034,35 +3054,35 @@ DrainMoneyDisplay.OnTarget.UseDisplayIncome=        ; boolean
 In `rulesmd.ini`:
 ```ini
 [General]
-OpenTopped.IgnoreRangefinding=false                 ; boolean
-OpenTopped.AllowFiringIfDeactivated=true            ; boolean
-OpenTopped.AllowFiringIfAttackedByLocomotor=true    ; boolean
-OpenTopped.ShareTransportTarget=true                ; boolean
-OpenTopped.DecloakToFire=true                       ; boolean
-OpenTopped.FireWhileMoving=true                     ; boolean
-OpenTopped.FireWhileMoving.BasedOnDestination=false ; boolean
-OpenTransport.FireWhileMoving=true                  ; boolean
+OpenTopped.IgnoreRangefinding=false                  ; boolean
+OpenTopped.AllowFiringIfDeactivated=true             ; boolean
+OpenTopped.AllowFiringIfAttackedByLocomotor=true     ; boolean
+OpenTopped.ShareTransportTarget=true                 ; boolean
+OpenTopped.DecloakToFire=true                        ; boolean
+OpenTopped.FireWhileMoving=true                      ; boolean
+OpenTopped.FireWhileMoving.BasedOnDestination=false  ; boolean
+OpenTransport.FireWhileMoving=true                   ; boolean
 
 [CombatDamage]
-OpenTransport.RangeBonus=0                          ; integer
-OpenTransport.DamageMultiplier=1.0                  ; floating point value
+OpenTransport.RangeBonus=0                           ; integer
+OpenTransport.DamageMultiplier=1.0                   ; floating point value
 
-[SOMETECHNO]                                        ; TechnoType, transport with OpenTopped=yes
-OpenTopped.RangeBonus=                              ; integer, default to [CombatDamage] -> OpenToppedRangeBonus
-OpenTopped.DamageMultiplier=                        ; floating point value, default to [CombatDamage] -> OpenToppedDamageMultiplier
-OpenTopped.WarpDistance=                            ; integer, default to [CombatDamage] -> OpenToppedWarpDistance
-OpenTopped.IgnoreRangefinding=                      ; boolean, default to [General] -> OpenTopped.IgnoreRangefinding
-OpenTopped.AllowFiringIfDeactivated=                ; boolean, default to [General] -> OpenTopped.AllowFiringIfDeactivated
-OpenTopped.AllowFiringIfAttackedByLocomotor=        ; boolean, default to [General] -> OpenTopped.AllowFiringIfAttackedByLocomotor
-OpenTopped.ShareTransportTarget=                    ; boolean, default to [General] -> OpenTopped.ShareTransportTarget
-OpenTopped.DecloakToFire=                           ; boolean, default to [General] -> OpenTopped.DecloakToFire
-OpenTopped.FireWhileMoving=                         ; boolean, default to [General] -> OpenTopped.FireWhileMoving
-OpenTopped.FireWhileMoving.BasedOnDestination=      ; boolean, default to [General] -> OpenTopped.FireWhileMoving.BasedOnDestination
+[SOMETECHNO]                                         ; TechnoType, transport with OpenTopped=yes
+OpenTopped.RangeBonus=                               ; integer, default to [CombatDamage] -> OpenToppedRangeBonus
+OpenTopped.DamageMultiplier=                         ; floating point value, default to [CombatDamage] -> OpenToppedDamageMultiplier
+OpenTopped.WarpDistance=                             ; integer, default to [CombatDamage] -> OpenToppedWarpDistance
+OpenTopped.IgnoreRangefinding=                       ; boolean, default to [General] -> OpenTopped.IgnoreRangefinding
+OpenTopped.AllowFiringIfDeactivated=                 ; boolean, default to [General] -> OpenTopped.AllowFiringIfDeactivated
+OpenTopped.AllowFiringIfAttackedByLocomotor=         ; boolean, default to [General] -> OpenTopped.AllowFiringIfAttackedByLocomotor
+OpenTopped.ShareTransportTarget=                     ; boolean, default to [General] -> OpenTopped.ShareTransportTarget
+OpenTopped.DecloakToFire=                            ; boolean, default to [General] -> OpenTopped.DecloakToFire
+OpenTopped.FireWhileMoving=                          ; boolean, default to [General] -> OpenTopped.FireWhileMoving
+OpenTopped.FireWhileMoving.BasedOnDestination=       ; boolean, default to [General] -> OpenTopped.FireWhileMoving.BasedOnDestination
 
-[SOMETECHNO]                                        ; TechnoType, passenger
-OpenTransport.RangeBonus=                           ; integer, default to [CombatDamage] -> OpenTransport.RangeBonus
-OpenTransport.DamageMultiplier=                     ; floating point value, default to [CombatDamage] -> OpenTransport.DamageMultiplier
-OpenTransport.FireWhileMoving=                      ; boolean, default to [General] -> OpenTransport.FireWhileMoving
+[SOMETECHNO]                                         ; TechnoType, passenger
+OpenTransport.RangeBonus=                            ; integer, default to [CombatDamage] -> OpenTransport.RangeBonus
+OpenTransport.DamageMultiplier=                      ; floating point value, default to [CombatDamage] -> OpenTransport.DamageMultiplier
+OpenTransport.FireWhileMoving=                       ; boolean, default to [General] -> OpenTransport.FireWhileMoving
 ```
 
 ```{note}
@@ -3111,6 +3131,46 @@ RadarJamAffect=                   ; List of BuildingTypes
 RadarJamIgnore=                   ; List of BuildingTypes
 ```
 
+### Customize EVA voice and `SellSound` when selling units
+
+- When a building or a unit is sold, a sell sound as well as an EVA is played to the owner. These configurations have been deglobalized.
+  - `EVA.Sold` is used to customize the EVA voice when selling.
+  - `SellSound` is used to customize the report sound when selling.
+
+In `rulesmd.ini`:
+```ini
+[SOMETECHNO]    ; BuildingType or VehicleType
+EVA.Sold=       ; EVA entry, default to EVA_StructureSold for buildings and EVA_UnitSold for vehicles
+SellSound=      ; Sound entry, default to [AudioVisual] -> SellSound
+```
+
+```{note}
+Vanilla game played vehicles' `SellSound` globally. This has been changed in consistency with buildings' `SellSound`.
+```
+
+### Customize whether the unit can deploy
+
+- You can now set lower/high priority for TechnoType deploying. This will not affect the cursor action which requires no other objects to be selected in the first place.
+  - `LowDeployPriority` will be excluded from deploy command if selected together with other units.
+  - `HighDeployPriority` will exclude other units without it from deploy command if selected together.
+- You can also set `DeployForbidTypes` to exclude TechnoType from deploy command if selected together with units listed in it.
+
+In `rulesmd.ini`:
+```ini
+[SOMETECHNO]              ; TechnoType
+LowDeployPriority=false   ; boolean
+HighDeployPriority=false  ; boolean
+DeployForbidTypes=        ; List of TechnoTypes
+```
+
+- Low/high deploy priority is designed to be toggleable by users. For now you can only do that externally via client or manually.
+
+In `RA2MD.INI`:
+```ini
+[Phobos]
+PriorityDeployFiltering=true  ; boolean
+```
+
 ### Customize whether transport can kept or kill passengers when driver has been killed
 
 - It is now possible to customize whether transport can kept or kill passengers when [driver has been killed](http://ares-developers.github.io/Ares-docs/new/killingdrivers.html).
@@ -3134,23 +3194,6 @@ DriverKilled.KillPassengers=        ; boolean, defaults to [CombatDamage] -> Dri
 If `DriverKilled.KeptPassengers=true` is set, even if there are other passengers that can be matched by `Operator` besides the killed driver, the transport unit will still change its owner to `Special House` and change its mission to `Harmless`, but it will not be disabled or have its brightness adjusted.
 - If a new passenger enters the transport unit and can be matched by `Operator`, then the owner will be changed normally.
 - This feature was originally designed for some special `OpenTopped` units, and has not yet been fully adapted to situations outside the design.
-```
-
-### Customize EVA voice and `SellSound` when selling units
-
-- When a building or a unit is sold, a sell sound as well as an EVA is played to the owner. These configurations have been deglobalized.
-  - `EVA.Sold` is used to customize the EVA voice when selling.
-  - `SellSound` is used to customize the report sound when selling.
-
-In `rulesmd.ini`:
-```ini
-[SOMETECHNO]    ; BuildingType or VehicleType
-EVA.Sold=       ; EVA entry, default to EVA_StructureSold for buildings and EVA_UnitSold for vehicles
-SellSound=      ; Sound entry, default to [AudioVisual] -> SellSound
-```
-
-```{note}
-Vanilla game played vehicles' `SellSound` globally. This has been changed in consistency with buildings' `SellSound`.
 ```
 
 ### Disabling fallback to (Elite)Secondary weapon
@@ -3266,6 +3309,34 @@ ExtraThreatCoefficient.Facing=                      ; double, default to the fla
 ExtraThreatCoefficient.DistanceToLastTarget=        ; double, default to the flag in [General] with same name
 ```
 
+### Fast access vehicle/structure
+
+- Now you can let infantry or vehicle passengers quickly enter or leave the transport vehicles/structures without queuing.
+  - `NoQueueUpToEnter.BoardDistance` can be used to define the minimum distance that passengers must reach to enter the transport.
+
+In `rulesmd.ini`:
+```ini
+[General]
+NoQueueUpToEnter=false              ; boolean
+NoQueueUpToUnload=false             ; boolean
+NoQueueUpToEnter.BoardDistance=384  ; integer, distance in leptons (1/256th of a cell)
+NoQueueUpToEnter.Buildings=         ; boolean, default to NoQueueUpToEnter
+NoQueueUpToUnload.Buildings=        ; boolean, default to NoQueueUpToUnload
+
+[SOMEVEHICLE/SOMEBUILDING]          ; VehicleType/BuildingType, transport
+NoQueueUpToEnter=                   ; boolean, default to [General] -> NoQueueUpToEnter(.Buildings)
+NoQueueUpToEnter.BoardDistance=     ; integer, distance in leptons (1/256th of a cell), default to [General] -> NoQueueUpToEnter.BoardDistance
+NoQueueUpToUnload=                  ; boolean, default to [General] -> NoQueueUpToUnload(.Buildings)
+```
+
+```{note}
+Note that this logic is used for [Passenger](https://modenc.renegadeprojects.com/Passengers) logic, which is different from [Occupier](https://modenc.renegadeprojects.com/Occupier).
+```
+
+```{warning}
+If `NoQueueUpToEnter.BoardDistance` is set to a too small value, the passenger units may be blocked by other units and fail to reach the required distance before successfully entering the transport, in which case they will continue trying to get closer and keep moving.
+```
+
 ### Firing offsets for specific Burst shots
 
 - You can now specify separate firing offsets for each of the shots fired by weapon with `Burst` via using `(Elite)(Prone/Deployed)PrimaryFire|SecondaryFire|WeaponX|FLH.BurstN` keys, depending on which weapons your TechnoType makes use of. *N* in `BurstN` is zero-based burst shot index, and the values are parsed sequentially until no value for either regular or elite weapon is present, with elite weapon defaulting to regular weapon FLH if only it is missing. If no burst-index specific value is available, value from the base key (f.ex `PrimaryFireFLH`) is used.
@@ -3332,34 +3403,6 @@ ForceAAWeapon.Aircraft=-1                        ; integer, -1 to disable
 
 ```{note}
 Specifically, if a position has `Force(AA)Weapon.InRange` set to -1 and `Force(AA)Weapon.InRange.Overrides` set to a positive value, it'll use default weapon selection logic once satisfied.
-```
-
-### Fast access vehicle/structure
-
-- Now you can let infantry or vehicle passengers quickly enter or leave the transport vehicles/structures without queuing.
-  - `NoQueueUpToEnter.BoardDistance` can be used to define the minimum distance that passengers must reach to enter the transport.
-
-In `rulesmd.ini`:
-```ini
-[General]
-NoQueueUpToEnter=false              ; boolean
-NoQueueUpToUnload=false             ; boolean
-NoQueueUpToEnter.BoardDistance=384  ; integer, distance in leptons (1/256th of a cell)
-NoQueueUpToEnter.Buildings=         ; boolean, default to NoQueueUpToEnter
-NoQueueUpToUnload.Buildings=        ; boolean, default to NoQueueUpToUnload
-
-[SOMEVEHICLE/SOMEBUILDING]          ; VehicleType/BuildingType, transport
-NoQueueUpToEnter=                   ; boolean, default to [General] -> NoQueueUpToEnter(.Buildings)
-NoQueueUpToEnter.BoardDistance=     ; integer, distance in leptons (1/256th of a cell), default to [General] -> NoQueueUpToEnter.BoardDistance
-NoQueueUpToUnload=                  ; boolean, default to [General] -> NoQueueUpToUnload(.Buildings)
-```
-
-```{note}
-Note that this logic is used for [Passenger](https://modenc.renegadeprojects.com/Passengers) logic, which is different from [Occupier](https://modenc.renegadeprojects.com/Occupier).
-```
-
-```{warning}
-If `NoQueueUpToEnter.BoardDistance` is set to a too small value, the passenger units may be blocked by other units and fail to reach the required distance before successfully entering the transport, in which case they will continue trying to get closer and keep moving.
 ```
 
 ### Initial spawns number
@@ -3456,29 +3499,6 @@ AutoDeath.PlayerMoneyMoreThan=-1                  ; integer
 Please notice that if the object is a unit which carries passengers, they will not be released even with the `kill` option **if you are not using Ares 3.0+**.
 ```
 
-### Customize whether the unit can deploy
-
-- You can now set lower/high priority for TechnoType deploying. This will not affect the cursor action which requires no other objects to be selected in the first place.
-  - `LowDeployPriority` will be excluded from deploy command if selected together with other units.
-  - `HighDeployPriority` will exclude other units without it from deploy command if selected together.
-- You can also set `DeployForbidTypes` to exclude TechnoType from deploy command if selected together with units listed in it.
-
-In `rulesmd.ini`:
-```ini
-[SOMETECHNO]             ; TechnoType
-LowDeployPriority=false  ; boolean
-HighDeployPriority=false ; boolean
-DeployForbidTypes=       ; List of TechnoTypes
-```
-
-- Low/high deploy priority is designed to be toggleable by users. For now you can only do that externally via client or manually.
-
-In `RA2MD.INI`:
-```ini
-[Phobos]
-PriorityDeployFiltering=true  ; boolean
-```
-
 ### Mind Control enhancement
 
 ![image](_static/images/mindcontrol-max-range-01.gif)
@@ -3508,6 +3528,19 @@ MultiMindControl.ReleaseVictim=       ; boolean, default to [General] -> MultiMi
 MindControlSize=1                     ; integer
 ```
 
+### Multi VoiceAttack
+
+- Units can customize the attack voice that plays when using more weapons.
+  - If you need to assign an attack-voice to `Weapon1`, simply set `VoiceWeapon1Attack`. The same applies to other weapons.
+  - `VoiceEliteWeaponNAttack` can also be used to specify attack voices for `EliteWeaponN`. The default is `VoiceWeaponNAttack`.
+
+In `rulesmd.ini`:
+```ini
+[SOMETECHNO]                ; TechnoType
+VoiceWeaponNAttack=         ; Sound entry
+VoiceEliteWeaponNAttack=    ; Sound entry
+```
+
 ### Multi Weapon
 
 ![image](_static/images/multiweapons.gif)
@@ -3528,17 +3561,17 @@ MultiWeapon.IsSecondary=        ; List of integers
 MultiWeapon.SelectCount=2       ; integer
 ```
 
-### Multi VoiceAttack
+### No Ammo Weapons
 
-- Units can customize the attack voice that plays when using more weapons.
-  - If you need to assign an attack-voice to `Weapon1`, simply set `VoiceWeapon1Attack`. The same applies to other weapons.
-  - `VoiceEliteWeaponNAttack` can also be used to specify attack voices for `EliteWeaponN`. The default is `VoiceWeaponNAttack`.
+- You can now use multiple weapons with `NoAmmoWeapons` while `NoAmmoAmount` is active.
+ - `NoAmmoWeapons` selects an appropriate weapon based on the weapon's `CanTarget` and other tags, as well as the projectile's `Verses`.
+ - If no suitable weapon is found, it continues to use `NoAmmoWeapon`.
 
 In `rulesmd.ini`:
 ```ini
-[SOMETECHNO]                ; TechnoType
-VoiceWeaponNAttack=         ; Sound entry
-VoiceEliteWeaponNAttack=    ; Sound entry
+[SOMETECHNO]                        ; TechnoType
+NoAmmoWeapons=                      ; List of integers
+NoAmmoWeapons.IgnoreNeverUse=yes    ; boolean
 ```
 
 ### No Manual Move
@@ -4264,6 +4297,18 @@ SplashList=                  ; List of AnimationTypes, default to [CombatDamage]
 SplashList.PickRandom=false  ; boolean
 ```
 
+### Customize whether warhead can prevent crew escape from techno
+
+- Now you can customize on warheads whether to prevent survivors/passengers/occupant infantry from appearing when destroying a target.
+
+In `rulesmd.ini`:
+```ini
+[SOMEWARHEAD]                          ; WarheadType
+PreventCrewEscape=false                ; boolean
+PreventPassengerEscape=false           ; boolean
+PreventOccupantEscape=false            ; boolean
+```
+
 ### Damage multipliers
 
 - Warheads are now able to define the extra damage multiplier for owner house, ally houses and enemy houses.
@@ -4647,15 +4692,21 @@ Taunt=false      ; boolean
   - If you use a warhead with `CellSpread` to damage a building multiple times, then these effects will be applied multiple times. If you don't want this to happen, use [`MergeBuildingDamage`](#allow-merging-aoe-damage-to-buildings-into-one).
   - The affected effects include:
     - [Remove mind-control](#break-mind-control-on-impact)
+    - [Change owner](#change-target-owner-on-impact)
     - [Type conversion](#convert-technotype-on-impact)
     - [`BuildingSell` & `BuildingUndeploy`](#sell-or-undeploy-building-on-impact)
     - [`RemoveDisguise`](#remove-disguise-on-impact)
     - [`ReverseEngineer`](#reverse-engineer-warhead)
+    - [`Taunt`](#taunt-warhead)
+    - [Penetrates damage on transporter](#penetrates-damage-on-transporter)
+    - [Detonate ivan bomb](#detonate-ivan-bomb-on-impact)
     - [Modify shield](#shields)
     - [Modify attach-effects](#attached-effects)
-    - [Modify ammo on impact](New-or-Enhanced-Logics.md#modify-ammo-on-impact)
+    - [Modify ammo on impact](#modify-ammo-on-impact)
     - [Critical hits](#chance-based-extra-damage-or-warhead-detonation--critical-hits)
-      - Due to technical reasons, `Crit.SuppressWhenIntercepted=false` and `Crit.ApplyChancePerTarget=true` will forced to be used.
+      - Due to technical reasons, `Crit.SuppressWhenIntercepted=false` and `Crit.ApplyChancePerTarget=true` will be forced to use.
+    - [Return warhead](#return-warhead)
+      - Due to technical reasons, `ReturnWarhead.ApplyChancePerTarget=true` will be forced to use.
 
 In `rulesmd.ini`:
 ```ini
@@ -4681,16 +4732,6 @@ In `rulesmd.ini`:
 NotHuman.DeathSequence=  ; integer (1 to 5)
 ```
 
-### Warhead that can not kill
-
-- Warheads can now damage the enemy without killing them (minimum health will be 1).
-
-In `rulesmd.ini`:
-```ini
-[SOMEWARHEAD]  ; WarheadType
-CanKill=true   ; boolean
-```
-
 ### Unlimbo detonate warhead
 
 ![Unlimbo Detonate](_static/images/unlimbodetonate.gif)
@@ -4714,16 +4755,14 @@ UnlimboDetonate.KeepSelected=true      ; boolean
 `UnlimboDetonate` cannot be used in conjunction with `Parasite`.
 ```
 
-### Customize whether warhead can prevent crew escape from techno
+### Warhead that can not kill
 
-- Now you can customize on warheads whether to prevent survivors/passengers/occupant infantry from appearing when destroying a target.
+- Warheads can now damage the enemy without killing them (minimum health will be 1).
 
 In `rulesmd.ini`:
 ```ini
-[SOMEWARHEAD]                          ; WarheadType
-PreventCrewEscape=false                ; boolean
-PreventPassengerEscape=false           ; boolean
-PreventOccupantEscape=false            ; boolean
+[SOMEWARHEAD]  ; WarheadType
+CanKill=true   ; boolean
 ```
 
 ## Weapons
@@ -4828,6 +4867,17 @@ AutoTarget.IronCurtained=true       ; boolean
 [SOMEWEAPON]                        ; WeaponType
 CanTarget.IronCurtained=            ; boolean, default to [CombatDamage] -> CanTarget.IronCurtained for human player and CanTargetAI.IronCurtained for computer
 AutoTarget.IronCurtained=           ; boolean, default to [CombatDamage] -> AutoTarget.IronCurtained
+```
+
+### Customize whether weapon can target driver-killed vehicles
+
+- In Ares, you cannot skip certain objectives based on whether a unit's driver is dead; this feature has now been added (requires at least Ares 3.0).
+  - `CanTarget.DriverKilled` allows to attack units whose drivers have been killed.
+
+In `rulesmd.ini`:
+```ini
+[SOMEWEAPON]                       ; WeaponType
+CanTarget.DriverKilled=true        ; boolean
 ```
 
 ### Delayed firing

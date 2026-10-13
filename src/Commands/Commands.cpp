@@ -115,7 +115,7 @@ DEFINE_HOOK(0x533066, CommandClassCallback_Register, 0x6)
 
 static void MouseWheelDownCommand()
 {
-	if (MessageColumnClass::Instance.IsHovering())
+	if (MessageColumnClass::Instance.IsHovering() && !ScenarioClass::Instance->UserInputLocked)
 		MessageColumnClass::Instance.ScrollDown();
 
 	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionSpreadScroll)
@@ -124,7 +124,7 @@ static void MouseWheelDownCommand()
 
 static void MouseWheelUpCommand()
 {
-	if (MessageColumnClass::Instance.IsHovering())
+	if (MessageColumnClass::Instance.IsHovering() && !ScenarioClass::Instance->UserInputLocked)
 		MessageColumnClass::Instance.ScrollUp();
 
 	if (DistributionModeHoldDownCommandClass::Enabled && Phobos::Config::AllowDistributionSpreadScroll)
