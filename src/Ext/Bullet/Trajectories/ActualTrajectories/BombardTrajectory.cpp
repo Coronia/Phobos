@@ -279,7 +279,7 @@ CoordStruct BombardTrajectory::CalculateMiddleCoords()
 	}
 	else
 	{
-		const double vectorModule = sqrt(vectorX * vectorX + vectorY * vectorY);
+		const double vectorModule = Math::sqrt(vectorX * vectorX + vectorY * vectorY);
 
 		if (vectorModule <= BulletExt::Epsilon)
 		{
@@ -288,8 +288,9 @@ CoordStruct BombardTrajectory::CalculateMiddleCoords()
 		}
 		else
 		{
-			scatterX = vectorY / vectorModule * length;
-			scatterY = vectorX / vectorModule * length;
+			const double invVectorModule = 1.0 / vectorModule;
+			scatterX = vectorY * invVectorModule * length;
+			scatterY = vectorX * invVectorModule * length;
 
 			if (ScenarioClass::Instance->Random.RandomRanged(0, 1))
 				scatterX = -scatterX;
@@ -335,7 +336,7 @@ CoordStruct BombardTrajectory::CalculateBulletLeadTime()
 
 	if (pType->LeadTimeCalculate.Get(false))
 	{
-		if (const auto pTarget = pBullet->Target)
+		if (const auto pTarget = abstract_cast<FootClass*>(pBullet->Target))
 		{
 			const auto target = pTarget->GetCoords();
 			const auto& source = pBullet->Location;
@@ -348,7 +349,7 @@ CoordStruct BombardTrajectory::CalculateBulletLeadTime()
 				const auto lastSourceCoord = source - this->LastTargetCoord;
 
 				if (pType->FreeFallOnTarget)
-					return extraOffsetCoord * this->GetLeadTime(std::round(sqrt(std::abs(2 * (this->Height - target.Z) / BulletTypeExt::GetAdjustedGravity(pBullet->Type)))));
+					return extraOffsetCoord * this->GetLeadTime(std::round(Math::sqrt(std::abs(2 * (this->Height - target.Z) / BulletTypeExt::GetAdjustedGravity(pBullet->Type)))));
 
 				if (pType->NoLaunch)
 					return extraOffsetCoord * this->GetLeadTime(std::round((this->Height - target.Z) / pType->FallSpeed.Get(pType->Speed)));
@@ -360,14 +361,14 @@ CoordStruct BombardTrajectory::CalculateBulletLeadTime()
 				const double verticalDistanceSquared = crossFactor / targetSpeedSquared;
 
 				const double horizonDistanceSquared = distanceSquared - verticalDistanceSquared;
-				const double horizonDistance = sqrt(horizonDistanceSquared);
+				const double horizonDistance = Math::sqrt(horizonDistanceSquared);
 				const double fallSpeed = pType->FallSpeed.Get(pType->Speed);
 
 				// Calculate using vertical distance
 				if (horizonDistance < BulletExt::Epsilon)
-					return extraOffsetCoord * this->GetLeadTime(std::round(sqrt(verticalDistanceSquared) / fallSpeed));
+					return extraOffsetCoord * this->GetLeadTime(std::round(Math::sqrt(verticalDistanceSquared) / fallSpeed));
 
-				const double targetSpeed = sqrt(targetSpeedSquared);
+				const double targetSpeed = Math::sqrt(targetSpeedSquared);
 				const double straightSpeedSquared = fallSpeed * fallSpeed;
 				const double baseFactor = straightSpeedSquared - targetSpeedSquared;
 
@@ -384,9 +385,10 @@ CoordStruct BombardTrajectory::CalculateBulletLeadTime()
 				if (squareFactor > BulletExt::Epsilon)
 				{
 					const double minusFactor = -(horizonDistance * targetSpeed);
-					const double factor = sqrt(squareFactor);
-					const int travelTimeM = static_cast<int>((minusFactor - factor) / baseFactor);
-					const int travelTimeP = static_cast<int>((minusFactor + factor) / baseFactor);
+					const double factor = Math::sqrt(squareFactor);
+					const double invBaseFactor = 1.0 / baseFactor;
+					const int travelTimeM = static_cast<int>((minusFactor - factor) * invBaseFactor);
+					const int travelTimeP = static_cast<int>((minusFactor + factor) * invBaseFactor);
 
 					if (travelTimeM > 0)
 						return extraOffsetCoord * this->GetLeadTime((travelTimeP > 0 ? Math::min(travelTimeM, travelTimeP) : travelTimeM) + extraTime);
@@ -415,7 +417,7 @@ bool BombardTrajectory::BulletVelocityChange()
 
 			if (!pType->FreeFallOnTarget)
 			{
-				if (pType->LeadTimeCalculate.Get(false) && pTarget)
+				if (pType->LeadTimeCalculate.Get(false) && abstract_cast<FootClass*>(pTarget))
 					pBullet->TargetCoords += pTarget->GetCoords() - this->InitialTargetCoord + this->CalculateBulletLeadTime();
 
 				middleLocation = pBullet->Location;
@@ -433,7 +435,7 @@ bool BombardTrajectory::BulletVelocityChange()
 			}
 			else
 			{
-				if (pType->LeadTimeCalculate.Get(false) && pTarget)
+				if (pType->LeadTimeCalculate.Get(false) && abstract_cast<FootClass*>(pTarget))
 					pBullet->TargetCoords += pTarget->GetCoords() - this->InitialTargetCoord + this->CalculateBulletLeadTime();
 
 				middleLocation.X = pBullet->TargetCoords.X;
@@ -464,7 +466,7 @@ bool BombardTrajectory::BulletVelocityChange()
 			this->ToFalling = true;
 			const auto pTarget = this->Bullet->Target;
 
-			if (this->Type->LeadTimeCalculate.Get(false) && pTarget)
+			if (this->Type->LeadTimeCalculate.Get(false) && abstract_cast<FootClass*>(pTarget))
 				this->LastTargetCoord = pTarget->GetCoords();
 		}
 	}

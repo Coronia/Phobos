@@ -228,7 +228,7 @@ void BulletExt::DetonateOnObstacle()
 
 		// Check whether need to slow down
 		if (speed && distanceSq < speed * speed)
-			pTraj->MultiplyBulletVelocity(sqrt(distanceSq) / speed, true);
+			pTraj->MultiplyBulletVelocity(Math::sqrt(distanceSq) / speed, true);
 		else
 			this->Status |= TrajectoryStatus::Detonate;
 	}
