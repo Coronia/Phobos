@@ -11,6 +11,9 @@
 #include <Ext/SWType/Body.h>
 #include <Ext/WarheadType/Body.h>
 #include <Ext/Cell/Body.h>
+#include <Ext/Script/Body.h>
+#include <Ext/TerrainType/Body.h>
+#include <Ext/OverlayType/Body.h>
 
 #include <Utilities/AresHelper.h>
 #include <Utilities/AresFunctions.h>
@@ -1041,7 +1044,8 @@ DEFINE_HOOK(0x5B11DD, MechLocomotionClass_ProcessMoving_SlowdownDistance, 0x9)
 	return distance >= pLinkedTo->GetCurrentSpeed() ? KeepMoving : CloseEnough;
 }
 
-DEFINE_JUMP(LJMP, 0x517FF5, 0x518016); // Warhead with InfDeath=9 versus infantry in air
+// Skip the InfDeath=9 height check without overwriting Ares' resume address at 0x517FF9.
+DEFINE_PATCH(0x518000, 0xEB); // JNE -> JMP to 0x518016
 
 // Fixes docks not repairing docked aircraft unless they enter the dock first e.g just built ones.
 // Also potential edge cases with unusual docking offsets, original had a distance check for 64 leptons which is replaced with IsInAir here.
@@ -3837,3 +3841,100 @@ DEFINE_HOOK(0x6F1E54, TeamTypeClass_CanRecruitUnit_CrashOrSinking, 0x6)
 	return (pUnit->IsCrashing && !pUnit->IsAttackedByLocomotor) || pUnit->IsSinking ? ReturnFalse : 0;
 }
 
+DEFINE_HOOK(0x6F1FEF, TeamTypeClass_ProcessTaskForce_MovementZone, 0x7)
+{
+	GET(TeamTypeClass*, pTeamType, ESI);
+	GET(TechnoTypeClass*, pTechnoType, EAX);
+	const auto pTechnoTypeExt = TechnoTypeExt::Fetch(pTechnoType);
+	auto AddMovement = reinterpret_cast<MovementZone(__fastcall*)(MovementZone, MovementZone)>(0x5889F0);
+
+	for (const auto pPayloadType : pTechnoTypeExt->InitialPayload_Types)
+		pTeamType->TaskForceMovementZone = AddMovement(pPayloadType->MovementZone, pTeamType->TaskForceMovementZone);
+
+	return 0;
+}
+
+DEFINE_HOOK(0x41FF2C, AITriggerTypeClass_ConditionMet_NavalTransports, 0x6)
+{
+	GET(TeamTypeClass*, pTeamType, EDI);
+	GET(const MovementZone, movementZone, ESI);
+
+	// Amphibious and flying pathfinding use the combined zone's connectivity.
+	// Requiring different zones first would incorrectly reject connected bases.
+	const bool needsTransportRoute = movementZone != MovementZone::Amphibious
+		&& movementZone != MovementZone::AmphibiousCrusher
+		&& movementZone != MovementZone::AmphibiousDestroyer
+		&& movementZone != MovementZone::Fly;
+	R->AL(pTeamType->field_F1 && needsTransportRoute);
+	return 0x41FF32;
+}
+
+DEFINE_HOOK(0x41FF00, AITriggerTypeClass_ConditionMet_ScriptReachability, 0x8)
+{
+	enum { ReturnTrue = 0x41FFC0 };
+
+	GET(TeamTypeClass*, pTeamType, EDI);
+
+	return ScriptExt::RequiresTargetReachability(pTeamType->ScriptType) ? 0 : ReturnTrue;
+}
+
+DEFINE_HOOK(0x706085, TechnoClass_DrawShape_Disguise_Palette, 0x7)
+{
+	enum { ApplyLightConvert = 0x706106, Others = 0x7060A9 };
+
+	GET(ObjectTypeClass*, pDisguise, EAX);
+	const auto whatAmDisguise = pDisguise->WhatAmI();
+
+	if (whatAmDisguise == AbstractType::OverlayType || whatAmDisguise == AbstractType::TerrainType)
+	{
+		GET(TechnoClass*, pThis, ESI);
+		const auto pCell = pThis->GetCell();
+		ConvertClass* pConvert = nullptr;
+		WORD intensity = 0;
+
+		const auto pPalettes = whatAmDisguise == TerrainTypeClass::AbsID
+			? TerrainTypeExt::Fetch(static_cast<TerrainTypeClass*>(pDisguise))->Palette
+			: OverlayTypeExt::Fetch(static_cast<OverlayTypeClass*>(pDisguise))->Palette;
+
+		if (pPalettes)
+		{
+			const int wallOwnerIndex = pCell->WallOwnerIndex;
+			int colorSchemeIndex = -1;
+
+			if (wallOwnerIndex != -1)
+				colorSchemeIndex = HouseClass::Array[wallOwnerIndex]->ColorSchemeIndex;
+			else
+				colorSchemeIndex = HouseClass::CurrentPlayer->ColorSchemeIndex;
+
+			pConvert = pPalettes->Items[colorSchemeIndex]->LightConvert;
+			intensity = pCell->Intensity_Normal;
+		}
+		else if (pCell->LightConvert)
+		{
+			pConvert = pCell->LightConvert;
+			intensity = pCell->Intensity_Terrain;
+		}
+		else
+		{
+			pCell->InitLightConvert();
+			pConvert = pCell->LightConvert;
+			intensity = pCell->Intensity_Terrain;
+		}
+
+		R->EBX(pConvert);
+		R->ECX(intensity);
+		return ApplyLightConvert;
+	}
+
+	return Others;
+}
+
+DEFINE_HOOK(0x6FA4C6, TechnoClass_AI_ResetTarget_Spawns, 0x5)
+{
+	GET(TechnoClass*, pThis, ESI);
+
+	if (const auto pManager = pThis->SpawnManager)
+		pManager->ResetTarget();
+
+	return 0;
+}

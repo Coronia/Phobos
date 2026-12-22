@@ -910,7 +910,6 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 	const bool countByOwner = pType->CountByOwner;
 	AttachEffectClass* match = nullptr;
 	std::vector<AttachEffectClass*> cumulativeMatches;
-	cumulativeMatches.reserve(targetAEs.size());
 
 	for (auto const& aePtr : targetAEs)
 	{
@@ -958,6 +957,9 @@ AttachEffectClass* AttachEffectClass::CreateAndAttach(AttachEffectTypeClass* pTy
 
 				if (!attachParams.CumulativeRefreshSameSourceOnly || attachEffect->IsFromSource(pInvoker, pSource))
 				{
+					if (cumulativeMatches.empty())
+						cumulativeMatches.reserve(targetAEs.size());
+
 					cumulativeMatches.push_back(attachEffect);
 
 					if (!match || attachEffect->Duration < match->Duration)
@@ -1222,11 +1224,14 @@ int AttachEffectClass::RemoveAllOfType(AttachEffectTypeClass* pType, TechnoClass
 			updateAnim = true;
 	}
 
-	auto const coords = pTarget->GetCoords();
-
-	for (auto const& info : expireWeapons)
+	if (expireWeapons.size() > 0)
 	{
-		WeaponTypeExt::DetonateAt(info.Weapon, coords, info.Invoker, info.InvokerHouse, pTarget);
+		auto const coords = pTarget->GetCoords();
+
+		for (auto const& info : expireWeapons)
+		{
+			WeaponTypeExt::DetonateAt(info.Weapon, coords, info.Invoker, info.InvokerHouse, pTarget);
+		}
 	}
 
 	return detachedCount;
