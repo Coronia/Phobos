@@ -869,6 +869,7 @@ This page lists all the individual contributions to the project by their author.
   - Fix wrong house check of `DisguiseBlinkingVisibility` and animation's `VisibleTo`
   - Allow `SW.AllowAI` to be defined based on AI's difficulties
   - Allow to cancel planning nodes setting when entering a transport
+  - Migrate multiple performance optimization on rendering and pathfinding into Phobos
 - **NaotoYuuki** - Vertical & meteor trajectory projectile prototypes
 - **handama**:
   - AI script action to `16005 Jump Back To Previous Script`
@@ -993,6 +994,7 @@ This page lists all the individual contributions to the project by their author.
   - Fix briefing out of bound due to fixed window size
   - Remove the 128 techno limit when executing a command
   - Raise the 16 nodes limit for planning node mode and the 128 total unit limit for a planning order to 256
+  - Migrate multiple performance optimization on rendering and pathfinding into Phobos
 - **Aephiex** - initial fix for Ares academy not working on the initial payloads of vehicles built from a war factory
 - **Multfinite** - Allow to toggle main exception handler via command line argument `-ExceptionHandler=boolean`
 - **hejiajun107, Xkein** - Fix a jumpjet crash related to voxel shadow drawing
@@ -1061,7 +1063,10 @@ This page lists all the individual contributions to the project by their author.
   - Raise the 16 nodes limit for planning node mode and the 128 total unit limit for a planning order to 256
 - **GreyVacuum** - Fix the save list of the "Load Game" dialog opened from the mission-failure retry dialog being misplaced because its position was calculated in screen coordinates instead of the dialog's client coordinates
 - **TTopoo** - Fix zero damage to elevated deployed infantry when using Ares
-- **MiaoGua** - Fix an out of bound crash during the update of threat values
+- **MiaoGua**:
+  - Fix an out of bound crash during the update of threat values
+  - Prototypes of multiple performance optimization on rendering and pathfinding
+- **VERA20K developers** - Prototypes of multiple performance optimization on rendering and pathfinding
 - **Igor Kolchinskii (leosnake2208)**:
   - Right-click to command
   - Type selection by double/triple-click

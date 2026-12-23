@@ -2408,6 +2408,7 @@ PreserveCSFWhitespace=false      ; boolean
 - [Reload speed adjustment on promotion](New-or-Enhanced-Logics.md#reload-speed-adjustment-on-promotion) (by Nuke)
 - Allowed `(Pre)ProductionAnim` animations to use `Powered` & `PoweredLight/Effect/Special` keys (by Noble_Fish)
 - Allowed to cancel planning node settings when entering a transport (by Ollerus)
+- Multiple performance optimization on rendering and pathfinding into Phobos (by Ollerus and FrozenFog, based on knowledge of VERA20K and MiaoGua)
 - New Missile trajectory (by CrimRecya)
 - New Engrave trajectory (by CrimRecya)
 - New Tracing trajectory (by CrimRecya)
