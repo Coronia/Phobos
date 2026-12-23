@@ -4,6 +4,7 @@
 #include <TacticalClass.h>
 #include <Ext/Techno/Body.h>
 #include <Ext/TechnoType/Body.h>
+#include <Misc/ZoomManager.h>
 
 // Multi-click type selection:
 //   * double-click a unit -> select every unit of its selection group nearby;
@@ -71,9 +72,12 @@ namespace MultiClickTypeSelect
 					if (pClicked->DistanceFrom(pFoot) > rangeCells * Unsorted::LeptonsPerCell)
 						continue;
 				}
-				else if (!TacticalClass::Instance->CoordsToClient(pFoot->GetCoords()).second)
+				else
 				{
-					continue;
+					const auto [point, visible] = TacticalClass::Instance->CoordsToClient(pFoot->GetCoords());
+
+					if (!visible || !ZoomManager::IsPointInVisibleArea(point))
+						continue;
 				}
 			}
 
